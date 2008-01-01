@@ -308,4 +308,14 @@ return testGroupList
 ::method "test_102"
    self~assertSame("subTest102", 0.307, ' -0.307'~abs)
 
+      -- new tests
+   self~assertEquals("subTest03", 0 ,  ' -0'~ABS   )
+   self~assertEquals("subTest04", 0 ,  ' +0'~ABS   )
+   self~assertEquals("subTest05", 0 ,  ' - 0 '~ABS )
+   self~assertEquals("subTest06", 0 ,  ' + 0 '~ABS )
+   self~assertEquals("subTest07", 1 ,  ' -1'~ABS   )
+   self~assertEquals("subTest08", 1 ,  ' +1'~ABS   )
+   self~assertEquals("subTest09", 1 ,  ' - 1 '~ABS )
+   self~assertEquals("subTest10", 1 ,  ' + 1 '~ABS )
+
 
