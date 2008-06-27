@@ -62,7 +62,7 @@ return testResult
   -- End init() class
 
   -- The TestCase class has a setUp() and tearDown() method.  (This of course
-  -- means that all subclasses of TestCase inheriet a setUp() and tearDown()
+  -- means that all subclasses of TestCase inherit a setUp() and tearDown()
   -- method.)
   --
   -- Prior to executing each test case method, the test framework invokes the
