@@ -61,6 +61,66 @@ return testResult
 \* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 ::class "STREAM.testGroup" public subclass ooTestCase
 
+::method test_simple_open
+
+  f = 'streamTest.delMe'
+  ret = stream(f, 'C', "OPEN")
+  self~assertSame("READY:", ret)
+
+  -- We need to close the stream so we can delete the file.
+
+  -- Close should return READY: on success (from docs.)
+  ret = stream(f, 'C', "CLOSE")
+  self~assertSame("READY:", ret)
+
+  j = deleteFile(f)
+
+::method test_open_isUsable
+
+  f = 'streamTest.delMe'
+  ret = stream(f, 'C', "OPEN")
+  self~assertSame("READY:", ret)
+
+  -- Write a single line, close the file, read the file, and compare.
+  ret = lineout(f, "line 1")
+  self~assertSame(0, ret)
+
+  ret = stream(f, 'C', "CLOSE")
+  self~assertSame("READY:", ret)
+
+  line = linein(f)
+  self~assertSame("line 1", line)
+
+  -- Need to close again so we can delete the file.
+  ret = stream(f, 'C', "CLOSE")
+  self~assertSame("READY:", ret)
+
+  j = deleteFile(f)
+
+::method test_close_twice
+
+  f = "streamCloseTest.delMe"
+
+  -- Lineout should open the file and write the line.
+  ret = lineout(f, 'line 1')
+  self~assertSame(0, ret)
+
+  -- Close the file, return should be READY: and query state should be unknown
+  ret = stream(f, 'C', "CLOSE")
+  state = stream(f, "STATE")
+
+  self~assertSame("READY:", ret)
+  self~assertSame("UNKNOWN", state)
+
+  -- Close it again. This time the return should be the empty string (docs.)
+  ret = stream(f, 'C', "CLOSE")
+  state = stream(f, "STATE")
+
+  self~assertSame("", ret)
+  self~assertSame("UNKNOWN", state)
+
+  ret = deleteFile(f)
+
 ::method test_description_arg
   parse source junk notUsed streamName
   retString = stream(streamName, "Description")
