@@ -61,10 +61,10 @@ return testResult
 \* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 ::class "template.testGroup" public subclass ooTestCase
 
-  ::method test_YYY
-    self~assertTrue(.true)
+::method test_YYY
+  self~assertTrue(.true)
 
-  ::method  test_XXX
-    self~assertSame('dog', 'dog')
+::method  test_XXX
+  self~assertSame('dog', 'dog')
 
 -- End of class: template.testGroup
