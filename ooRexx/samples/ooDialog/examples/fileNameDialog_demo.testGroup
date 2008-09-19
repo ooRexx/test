@@ -215,35 +215,39 @@ return tests
   if \ isSubClassOf(testResult~class, "ooTestCollectingParameter") then
      raise syntax 88.914 array ("1 'testResult'", "ooTestCollectingParameter")
 
-  -- We use services provided by the ooTest framework to indirectly require the
-  -- WinUtils.cls.  This file requires the WinSystm.cls and we are good to go.
+  -- Now we use a new feature in ooRexx 4.0.0.  We use the .context object to
+  -- get the package instance object for this context.  We then use the package
+  -- object to add the WinUtils.cls package to the current context.
+  --
+  -- This test case uses services provided by the WinUtils.cls package.  The
+  -- WinUtils.cls file requires the WinSystm.cls, so we just need to load the
+  -- WinUtils package and we are good to go.
+  --
   -- If we did not need any of the services in WinUtils.cls, we would just use
-  -- the indirectRequire() routine from WinSystm.cls.
-  prgFile = indirectRequire('WinUtils.cls')
+  -- the package instance to load the WinSystm package.
 
-  -- It is possible, but unklikely, that indirectRequire() encountered an error.
-  -- If it did, it returns the empty string.  We check for that.  If it did
-  -- happen, we create an exception data object to report what happened.  Add it
-  -- to the test result object, and then tell the test result object it should
-  -- stop executing this test.  (Recall that a Test is the primary abstraction
-  -- used in ooRexxUnit.  A test case method is a Test, a TestCase class is a
-  -- Test, and a test suite is a Test.)
-  if prgFile == "" then do
-    parse source . . fileSpec
-    err = .ExceptionData~new(timeStamp(), fileSpec, .ExceptionData~UNEXPECTED)
-    err~setLine(.line - 5)
-    err~severity = "Unrecoverable"
-    err~msg = "Could not create program file for indirect require of 'WinUntils.cls'"
-    err~className = self~class~id
-    testResult~addException(err)
-    testResult~stop
-  end
-  else do
-    -- No error.  The actual requires is done by calling the program file
-    -- returned to us by indirectRequire().  Then be sure and delete the file.
-    call (prgFile)
-    j = deleteFile(prgFile)
-  end
+  -- It is possible, but unklikely, that loading the WinUtils package will
+  -- encounter some kind of error.  We trap for errors, and if it does happen,
+  -- we create an exception data object to report what happened.  Then, add it
+  -- to the test result object, and tell the test result object it should stop
+  -- executing this test.  (Recall that a Test is the primary abstraction used
+  -- in ooRexxUnit.  A test case method is a Test, a TestCase class is a
+  -- Test, and a test suite is a Test.)  If there is no error, we just return.
+
+  signal on any name loadErr
+  .context~package~loadPackage('WinUtils.cls')
+  return
+
+loadErr:
+  err = .ExceptionData~new(timeStamp(), s, .ExceptionData~TRAP)
+  err~setLine(sigl)
+  err~conditionObject = condition('O')
+  err~msg = "Could not load 'WinUtils.cls' the package needed for this test group."
+  err~severity = "Unrecoverable"
+
+  testResult~addException(err)
+  testResult~stop
+  return
 
 /* We do not need a tearDown() method, so I have it commented out.  I just left
    it here as a reminder that it is available.
