@@ -41,14 +41,17 @@
 /*----------------------------------------------------------------------------*/
 trap = .PullTrap~new
 .input~destination(trap)
+.error~destination(.TraceTrap~new)
 
 trace ?all
 trace off
 .input~destination
+.error~destination
 return trap~result
 
 syntax:
 .input~destination
+.error~destination
 raise propagate
 
 ::class pullTrap
@@ -65,3 +68,7 @@ raise propagate
   expose called
   if called then return "CALLED"
             else return "NOT CALLED"
+
+::class traceTrap
+::method lineout
+  -- just swallow the line
