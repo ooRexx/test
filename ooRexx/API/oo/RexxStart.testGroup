@@ -106,7 +106,7 @@ return .ooTestResult~new(5)~~addException(err)
 ::method TestSyntaxError
   tester = .InvocationTester~new
   tester~callRexxStart(self~resolveTestProgram('tests/syntaxError.rex'), .array~new(0))
-  self~assertEquals(42, tester~getRC)
+  self~assertEquals(42, tester~RC)
 
 ::method TestInitExit
   tester = .InvocationTester~new
@@ -117,20 +117,20 @@ return .ooTestResult~new(5)~~addException(err)
   self~assertEquals("Hello World", tester~callRexxStart(self~resolveTestProgram('tests/initExit.rex'), .array~new(0)))
   tester~initExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/initExit.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestTermExit
   tester = .InvocationTester~new
   tester~exitType = "DLL"
   tester~termExit = "SKIP"
   tester~callRexxStart(self~resolveTestProgram('tests/terminationExit.rex'), .array~of("BAD"))
-  self~assertEquals(0, tester~getRC)
+  self~assertEquals(0, tester~RC)
   tester~termExit = "HANDLE"
   tester~callRexxStart(self~resolveTestProgram('tests/terminationExit.rex'), .array~of("Hello World"))
-  self~assertEquals(0, tester~getRC)
+  self~assertEquals(0, tester~RC)
   tester~termExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/terminationExit.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestCommandExit
   tester = .InvocationTester~new
@@ -144,7 +144,7 @@ return .ooTestResult~new(5)~~addException(err)
   self~assertEquals("FAILURE -2", tester~callRexxStart(self~resolveTestProgram('tests/commandExit.rex'), .array~of("CMD", "FAILURE")))
   tester~commandExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/commandExit.rex'), .array~of("FOOBAR", "ECHO"))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestFunctionExit
   tester = .InvocationTester~new
@@ -154,12 +154,12 @@ return .ooTestResult~new(5)~~addException(err)
   tester~functionExit = "HANDLE"
   self~assertEquals('FUNCTION', tester~callRexxStart(self~resolveTestProgram('tests/functionExit.rex'), .array~of("TESTSUBCALL()")))
   tester~callRexxStart(self~resolveTestProgram('tests/functionExit.rex'), .array~of("TESTERROR()"))
-  self~assertEquals(40, tester~getRC)
+  self~assertEquals(40, tester~RC)
   tester~callRexxStart(self~resolveTestProgram('tests/functionExit.rex'), .array~of("TESTNOTFOUND()"))
-  self~assertEquals(43, tester~getRC)
+  self~assertEquals(43, tester~RC)
   tester~functionExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/functionExit.rex'), .array~of("TESTSUBCALL()"))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestQueueExitPush
   tester = .InvocationTester~new
@@ -171,7 +171,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~queueExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/queueExitPush.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestQueueExitQueue
   tester = .InvocationTester~new
@@ -183,7 +183,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~queueExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/queueExitQueue.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestQueueExitSize
   tester = .InvocationTester~new
@@ -195,7 +195,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~queueExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/queueExitSize.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestQueueExitPull
   tester = .InvocationTester~new
@@ -207,7 +207,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~queueExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/queueExitPull.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
   .stdque~empty -- safety measure to clear out the queue
 
 ::method TestQueueExitSet
@@ -222,7 +222,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~queueExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/queueExitSet.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestIOExitSay
   tester = .InvocationTester~new
@@ -234,7 +234,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~ioExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/ioExitSay.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 
 ::method TestIOExitTrace
@@ -247,7 +247,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~ioExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/ioExitTrace.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestIOExitPull
   tester = .InvocationTester~new
@@ -259,7 +259,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~ioExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/ioExitPull.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestIOExitDebug
   tester = .InvocationTester~new
@@ -271,7 +271,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~ioExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/ioExitDebug.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestHaltExit
   tester = .InvocationTester~new
@@ -283,7 +283,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~haltExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/haltExit.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method TestTraceExit
   tester = .InvocationTester~new
@@ -295,7 +295,7 @@ return .ooTestResult~new(5)~~addException(err)
 
   tester~traceExit = "ERROR"
   tester~callRexxStart(self~resolveTestProgram('tests/traceExit.rex'), .array~new(0))
-  self~assertEquals(48, tester~getRC)
+  self~assertEquals(48, tester~RC)
 
 ::method resolveTestProgram
   use arg name
