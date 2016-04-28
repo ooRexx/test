@@ -59,10 +59,38 @@ return testResult
    self~AssertEquals("1234567890", b~string, "Delete failed 1")
    b~delete(1,2)
    self~AssertEquals("34567890", b~string, "Delete failed 2")
-::METHOD "testDeleteSyntax1"
-   b = .mutableBuffer~new("1234567890")
-   self~expectSyntax(93.903)
-   b~delete()
+
+::method test_mutablebuffer_delete_arg_0
+  b = .mutableBuffer~new("1234567890")
+  b~delete
+  self~AssertEquals("", b~string)
+
+::method test_mutablebuffer_delete_arg_1
+  b = .mutableBuffer~new("1234567890")
+  b~delete(1)
+  self~AssertEquals("", b~string)
+
+::method test_mutablebuffer_delete_arg_2_none_0
+  b = .mutableBuffer~new("1234567890")
+  b~delete(, 0)
+  self~AssertEquals("1234567890", b~string)
+
+::method test_mutablebuffer_delete_arg_3
+  b = .mutableBuffer~new("1234567890")
+  self~expectSyntax(93.902) -- Too many arguments in invocation of method; 2 expected
+  b~delete(1, 1, 1)
+
+::method test_mutablebuffer_delete_arg_2_none_nil
+  b = .mutableBuffer~new("1234567890")
+  self~expectSyntax(93.923) -- Invalid length argument specified
+  b~delete(, .nil)
+
+::method test_mutablebuffer_delete_arg_2_none_negative
+  b = .mutableBuffer~new("1234567890")
+  self~expectSyntax(93.923) -- Invalid length argument specified
+  b~delete(, -1)
+
+
 ::METHOD "testDeleteSyntax2"
    b = .mutableBuffer~new("1234567890")
    self~expectSyntax(93.924)
