@@ -55,8 +55,6 @@ else
 
 ::method assertSampleRuns
   use strict arg name, nrLines = 1, input = .nil, code = 0
-parse var name n "."
-say "svn delete" n".testGroup"
   sample = locateSamplePrg(name)
   self~assertNotNil(sample, "sample" name "not found")
   output = .Array~new
@@ -74,6 +72,8 @@ say "svn delete" n".testGroup"
   output = output~toString~changeStr(.endofline~copies(2), .endofline)~makeArray
   self~assertTrue(output~items >= nrLines, "sample" name "expected to print at least" nrLines "line(s) of output; found" .endofline output)
   return output
+
+-- tests for the basic Rexx samples
 
 ::method test_arithmeticEvaluation
   self~assertSampleRuns("arithmeticEvaluation.rex", 6)
@@ -94,8 +94,7 @@ say "svn delete" n".testGroup"
 ::method test_delegation
   self~assertSampleRuns("delegation.rex", 5)
 
-::method test_drives
-  self~assertSampleRuns("drives.rex", 10)
+-- drives.rex is Windows only
 
 ::method test_dynamicMethod
   self~assertSampleRuns("dynamicMethod.rex", 3)
@@ -106,6 +105,9 @@ say "svn delete" n".testGroup"
 ::method test_greply
   self~assertSampleRuns("greply.rex", 14)
 
+-- animal guessing
+-- answer "y" to question "I bet you're thinking of a bear. Right?"
+-- answer "n" to question "Wanna try another animal?"
 ::method test_guess
   self~assertSampleRuns("guess.rex", 7, ("y", "n"))
 
@@ -114,11 +116,15 @@ say "svn delete" n".testGroup"
 ::method test_interface
   self~assertSampleRuns("interface.rex", 5, , -93)
 
+-- GUARD instruction sample
+-- answer "" to "Press enter to set guard expression true"
 ::method test_ktguard
   self~assertSampleRuns("ktguard.rex", 20, .Array~of(""))
 
+-- answer "n" to question "clear the screen?"
+-- answer "" to "press enter to continue"
 ::method test_makestring
-  self~assertSampleRuns("makestring.rex", 20, ("", ""))
+  self~assertSampleRuns("makestring.rex", 20, ("n", ""))
 
 ::method test_month
   self~assertSampleRuns("month.rex", 28)
