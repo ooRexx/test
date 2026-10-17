@@ -397,6 +397,34 @@ Below tests verify that
 
 
 
+-- the message "\" (logical NOT) must give the negation, as the prefix
+-- operator does, also for strings that are RexxInteger instances (bug #2117)
+::method test_integer_not_message
+  c = 1 + 0
+  z = 2 - 2
+  -- make sure we are testing RexxInteger instances
+  self~assertTrue(isInteger(.true), ".true should be a RexxInteger")
+  self~assertTrue(isInteger(.false), ".false should be a RexxInteger")
+  self~assertTrue(isInteger(c), "1 + 0 should be a RexxInteger")
+  self~assertTrue(isInteger(z), "2 - 2 should be a RexxInteger")
+
+  self~assertEquals(0, .true~"\")
+  self~assertEquals(1, .false~"\")
+  self~assertEquals(0, (1 = 1)~"\")
+  self~assertEquals(1, (1 = 0)~"\")
+  self~assertEquals(0, c~"\")
+  self~assertEquals(1, z~"\")
+
+  -- the message and the prefix operator agree
+  self~assertEquals(\.true, .true~"\")
+  self~assertEquals(\.false, .false~"\")
+
+-- an object that forwards every message to a logical value, as JsonBoolean
+-- does, must see the negation too
+::method test_integer_not_forwarded
+  self~assertEquals(0, \.ForwardToLogical~new(.true))
+  self~assertEquals(1, \.ForwardToLogical~new(.false))
+
 -- returns true if the argument is a RexxInteger instance
 ::routine isInteger
   -- RexxInteger will claim to be a String in every aspect, so we are
@@ -415,6 +443,17 @@ Below tests verify that
     number = number + 20
   numeric digits 1
   return \number~min~contains("E")
+
+
+-- forwards every message to the logical value it holds
+::class ForwardToLogical
+::method init
+  expose value
+  use strict arg value
+::method unknown
+  expose value
+  use arg name, arguments
+  forward to (value) message (name) arguments (arguments)
 
 
 ::options all syntax lostdigits condition
