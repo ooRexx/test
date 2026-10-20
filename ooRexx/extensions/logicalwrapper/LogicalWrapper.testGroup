@@ -1,0 +1,170 @@
+#!/usr/bin/env rexx
+/*
+  SVN Revision: $Rev$
+  Change Date:  $Date$
+*/
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026      Rexx Language Association. All rights reserved.    */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* http://www.oorexx.org/license.html                                         */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+  parse source . . fileSpec
+
+  group = .TestGroup~new(fileSpec)
+  group~add(.LogicalWrapper.testGroup)
+
+  if group~isAutomatedTest then return group
+
+  testResult = group~suite~execute~~print
+
+return testResult
+-- End of entry point.
+
+::requires 'ooTest.frm' -- load the ooRexxUnit classes
+::requires 'logicalwrapper.cls'
+::requires 'json.cls'
+::requires 'yaml.cls'
+
+::class "LogicalWrapper.testGroup" subclass ooTestCase public
+
+::method test_instances
+  self~assertTrue(.LogicalWrapper~true~isA(.LogicalWrapper))
+  self~assertTrue(.LogicalWrapper~false~isA(.LogicalWrapper))
+  self~assertFalse("1"~isA(.LogicalWrapper))
+  -- identity through identityHash: LogicalWrapper redefines "==" as strict equality of value
+  self~assertEquals(.LogicalWrapper~true~identityHash, .LogicalWrapper~true~identityHash)
+  self~assertFalse(.LogicalWrapper~true~identityHash == .LogicalWrapper~false~identityHash)
+
+::method test_new_is_private
+  self~expectSyntax(97.2)   -- private method NEW
+  x = .LogicalWrapper~new(1)
+
+::method test_logical_contexts
+  t = .LogicalWrapper~true; f = .LogicalWrapper~false
+  if t then r = 1; else r = 0
+  self~assertEquals(1, r)
+  if f then r = 1; else r = 0
+  self~assertEquals(0, r)
+  select
+    when f then r = "f"
+    when t then r = "t"
+  end
+  self~assertEquals("t", r)
+  self~assertTrue(datatype(t, "O"))
+  self~assertTrue(datatype(f, "O"))
+
+::method test_not
+  t = .LogicalWrapper~true; f = .LogicalWrapper~false
+  self~assertEquals(0, \t)
+  self~assertEquals(1, \f)
+  self~assertEquals(0, t~"\")
+  self~assertEquals(1, f~"\")
+
+::method test_operators
+  t = .LogicalWrapper~true; f = .LogicalWrapper~false
+  self~assertEquals(0, t & f)
+  self~assertEquals(1, t | f)
+  self~assertEquals(0, t && t)
+  self~assertEquals(1, t && f)
+
+::method test_strings
+  t = .LogicalWrapper~true; f = .LogicalWrapper~false
+  self~assertEquals("1", t~string)
+  self~assertEquals("0", f~makeString)
+  self~assertEquals("x0", "x" || f)
+  self~assertEquals(1, t~length)
+  self~assertEquals("30", f~c2x)
+
+::method test_comparisons
+  t = .LogicalWrapper~true; f = .LogicalWrapper~false
+  self~assertTrue(t = 1)
+  self~assertTrue(f = 0)
+  self~assertTrue(t = .true)
+  self~assertTrue(t \= f)
+  self~assertTrue(t <> f)
+  self~assertTrue(t == "1")
+  self~assertTrue(f \== "1")
+  self~assertEquals(1, t~compareTo(f))
+  self~assertEquals(0, f~compareTo(0))
+
+::method test_of
+  self~assertEquals(.LogicalWrapper~true~identityHash, .LogicalWrapper~of(3 > 2)~identityHash)
+  self~assertEquals(.LogicalWrapper~false~identityHash, .LogicalWrapper~of(0)~identityHash)
+  self~assertEquals(.LogicalWrapper~true~identityHash, .LogicalWrapper~of(.LogicalWrapper~true)~identityHash)
+
+::method test_of_rejects_non_logical
+  self~expectSyntax(34.900)
+  x = .LogicalWrapper~of(2)
+
+::method test_table_key
+  tb = .Table~new
+  tb[.LogicalWrapper~true] = "yes"
+  self~assertEquals("yes", tb[.LogicalWrapper~true])
+
+::method test_subclass
+  self~assertTrue(.TestLogicalWrapper~true~isA(.LogicalWrapper))
+  self~assertFalse(.LogicalWrapper~true~identityHash == .TestLogicalWrapper~true~identityHash)
+  self~assertEquals(.TestLogicalWrapper~true~identityHash, .TestLogicalWrapper~of(1)~identityHash)
+  self~assertTrue(.TestLogicalWrapper~true = .LogicalWrapper~true)
+  self~assertEquals("yes", .TestLogicalWrapper~true~describe)
+
+::method test_json_and_yaml_are_booleans
+  self~assertTrue(.JsonBoolean~true~isA(.LogicalWrapper))
+  self~assertTrue(.YamlBoolean~false~isA(.LogicalWrapper))
+  self~assertTrue(.JsonBoolean~true = .YamlBoolean~true)
+
+::method test_any_boolean_to_json
+  d = .directory~new
+  d["t"] = .LogicalWrapper~true
+  d["f"] = .LogicalWrapper~false
+  d["y"] = .YamlBoolean~true
+  self~assertEquals('{"f":false,"t":true,"y":true}', .json~toJSON(d))
+
+::method test_yaml_to_json
+  eol = .endOfLine
+  y = .yaml~new~parseString("a: true" || eol || "b: false" || eol)
+  self~assertEquals('{"a":true,"b":false}', .json~toJSON(y))
+
+::method test_json_to_yaml
+  j = .json~fromJSON('{"a": true}')
+  self~assertEquals("a: true", .yaml~toYAML(j)~strip("T", .endOfLine~right(1))~strip("T", "0d"x))
+
+::method test_array_shows_values
+  self~assertEquals("1 0", .array~of(.LogicalWrapper~true, .LogicalWrapper~false)~makeString("L", " "))
+
+::options novalue error
+
+::class TestLogicalWrapper subclass LogicalWrapper
+::method describe
+  if self~value then return "yes"; return "no"
