@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2008-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2008-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -1172,6 +1172,43 @@ return .ooTestResult~new(5)~~addException(err)
   self~assertSame(rc, 10111)
   address "rc-redirecting" "" with input using 123 output stem s. error stem s.
   self~assertSame(rc, 11111)
+
+::method test_AddCommandEnvironment_condition
+  -- a handler can raise any condition; the command's issuer gets it, with RC
+  call TestAddCommandEnvironment "rc-condition", "condition"
+  signal on user foo name trapped
+  address "rc-condition" "USER FOO"
+  self~fail("USER FOO not raised")
+trapped:
+  self~assertSame("USER FOO", condition("C"))
+  self~assertSame(7, rc)
+
+::method test_AddCommandEnvironment_condition_error_syntax
+  -- ::OPTIONS ERROR SYNTAX applies to ERROR only, not to other conditions a
+  -- handler raises: trapped, they are raised as themselves; untrapped, ignored
+  call TestAddCommandEnvironment "rc-condition", "condition"
+  self~assertSame("USER FOO 7", self~runDynamicSource(( -
+    "signal on user foo", -
+    "address 'rc-condition' 'USER FOO'", -
+    "return 'no condition'", -
+    "foo: return condition('C') rc", -
+    "::options error syntax")))
+  self~assertSame(7, self~runDynamicSource(( -
+    "address 'rc-condition' 'USER FOO'", -
+    "return rc", -
+    "::options error syntax")))
+  self~assertSame(7, self~runDynamicSource(( -
+    "address 'rc-condition' 'NOTREADY'", -
+    "return rc", -
+    "::options error syntax")))
+
+::method test_AddCommandEnvironment_condition_error_syntax_error
+  -- ... but an ERROR from a handler still becomes SYNTAX 98.970
+  call TestAddCommandEnvironment "rc-condition", "condition"
+  self~assertRuntimeError(98.970, ( -
+    "address 'rc-condition' 'ERROR'", -
+    "return rc", -
+    "::options error syntax"))
 
 ::method test_simple_with
 
