@@ -391,6 +391,33 @@ return testResult
   self~expectSyntax("40.924")
   rv = SysStemSort('a.')
 
+-- An error of SysStemSort that nobody traps (the four above, without
+-- expectSyntax) crashed the interpreter (SIGSEGV) instead of ending the
+-- program with the error.  A trap in any caller avoids the crash, so each
+-- case runs untrapped in a child process: the error must be on its stderr.
+::method test_untrapped_errors
+  cases = .array~of( -
+    .array~of("40.922", 's.1 = "a"', 'r = SysStemSort("s.")'), -
+    .array~of("40.922", 's.0 = "*"; s.1 = "a"', 'r = SysStemSort("s.")'), -
+    .array~of("40.923", 's.0 = 2; s.1 = "b"; s.2 = "a"', 'r = SysStemSort("s.", , , 1, 5)'), -
+    .array~of("40.924", 's.0 = 3; s.1 = "c"; s.3 = "a"', 'r = SysStemSort("s.")'))
+  do c over cases
+    file = SysTempFileName(.File~temporaryPath || .File~separator || "stemsort????.rex")
+    .stream~new(file)~~open("write replace")~~lineout(c[2])~~lineout(c[3])~~close
+    o = .array~new; e = .array~new
+    address "" "rexx" self~q(file) with output using (o) error using (e)
+    call SysFileDelete file
+    self~assertTrue(e~toString~pos("Error" c[1]) > 0, -
+      "untrapped" c[3] "with" c[2] "should end with Error" c[1] || "; rc" rc || ", stderr:" e~toString(, " "))
+  end
+
+::method q
+  use strict arg path
+  if path~contains(" ") then
+    return '"' || path || '"'
+  else
+    return path
+
 ::method verifySeq
   use arg source., result.
 
