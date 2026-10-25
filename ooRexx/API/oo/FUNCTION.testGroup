@@ -1210,6 +1210,40 @@ trapped:
     "return rc", -
     "::options error syntax"))
 
+::method test_NativeCommandHandler_forward_noResult
+  -- RFE #882: a native handler that answers no result gives RC 0, both when
+  -- the command is addressed to it and when a handler forwards to it
+  call TestAddCommandEnvironment "rc-condition", "condition"
+  address "rc-condition" "NORESULT"
+  self~assertSame(0, rc)
+  native = .CommandHandler~handler("rc-condition")
+  .CommandHandler~register("rc-forward", .ForwardingHandler~new(native))
+  address "rc-forward" "NORESULT"
+  .CommandHandler~deregister("rc-forward")
+  self~assertSame(0, rc)
+
+::method test_NativeCommandHandler_forward_additional
+  -- ... and the ADDITIONAL of a condition it raises reaches the issuer in
+  -- both cases
+  call TestAddCommandEnvironment "rc-condition", "condition"
+  self~assertSame("ERROR 7 additional", self~addressAndTrap("rc-condition"))
+  native = .CommandHandler~handler("rc-condition")
+  .CommandHandler~register("rc-forward", .ForwardingHandler~new(native))
+  answer = self~addressAndTrap("rc-forward")
+  .CommandHandler~deregister("rc-forward")
+  self~assertSame("ERROR 7 additional", answer)
+
+::method addressAndTrap private
+  use arg environment
+  signal on error name trapped
+  address value environment
+  "ERROR"
+  return "no condition"
+trapped:
+  c = condition("O")
+  if c~additional == .nil then return c~condition rc ".nil"
+  return c~condition rc c~additional~toString("L", " ")
+
 ::method test_simple_with
 
   address io 'ISREDIRECTIONREQUESTED' with input using "This is a test"
@@ -2015,6 +2049,16 @@ trapped:
      return condition('o')
 
 -- just a simple class we can send a message to while testing nested activities
+-- forwards every command to the handler it was given (RFE #882)
+::class ForwardingHandler inherit CommandHandler
+::method init
+  expose target
+  use strict arg target
+::method command
+  expose target
+  use arg command, caller
+  return target~command(command, caller)
+
 ::class nestTest
 ::method string
   return "Bazinga"
