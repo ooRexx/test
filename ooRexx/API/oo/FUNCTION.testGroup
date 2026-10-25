@@ -1117,6 +1117,41 @@ return .ooTestResult~new(5)~~addException(err)
   self~expectSyntax('88.900')
   x = TestResolveStemVariable(.nil)
 
+::method test_StackCommandEnvironment
+  -- RFE #882: StackCommandEnvironment covers the handler in use, written in
+  -- Rexx or native, as .CommandHandler~register does; deregister uncovers it
+  .CommandHandler~register("rc-stack", .ConstantHandler~new)
+  self~assertSame(.true, TestStackCommandEnvironment("rc-stack", "direct"))
+  address "rc-stack" ""
+  self~assertSame(-1, rc)
+  self~assertSame(2, .CommandHandler~handlers("rc-stack")~items)
+  self~assertSame(.true, TestStackCommandEnvironment("rc-stack", "condition"))
+  address "rc-stack" "NOTREADY"           -- raises NOTREADY (ignored), RC 7
+  self~assertSame(7, rc)
+  self~assertSame(3, .CommandHandler~handlers("rc-stack")~items)
+  .CommandHandler~deregister("rc-stack")
+  address "rc-stack" ""
+  self~assertSame(-1, rc)
+  .CommandHandler~deregister("rc-stack")
+  address "rc-stack" ""
+  self~assertSame(42, rc)
+  .CommandHandler~deregister("rc-stack")
+  self~assertSame(0, .CommandHandler~handlers("rc-stack")~items)
+
+::method test_StackCommandEnvironment_new_name
+  -- on a name with no handler it is simply the environment
+  self~assertSame(.true, TestStackCommandEnvironment("rc-stack-new", "direct"))
+  address "rc-stack-new" ""
+  self~assertSame(-1, rc)
+  self~assertSame(1, .CommandHandler~handlers("rc-stack-new")~items)
+  .CommandHandler~deregister("rc-stack-new")
+  self~assertSame(0, .CommandHandler~handlers("rc-stack-new")~items)
+
+::method test_StackCommandEnvironment_bad_type
+  -- a type that is neither direct nor redirecting: false, nothing added
+  self~assertSame(.false, TestStackCommandEnvironment("rc-stack-bad", "bad"))
+  self~assertSame(0, .CommandHandler~handlers("rc-stack-bad")~items)
+
 ::method TestFindContextClass01
   self ~assertSame(.Array, TestFindContextClass("ARRAY"))
   self ~assertSame(.Array, TestFindContextClass("array"))
@@ -2180,5 +2215,10 @@ trapped:
 ::method makeString
   return "makeString"
 
+
+-- answers RC 42 to every command (RFE #882)
+::class ConstantHandler inherit CommandHandler
+::method command
+  return 42
 
 ::options novalue error
