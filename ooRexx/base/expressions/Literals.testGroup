@@ -257,4 +257,55 @@ else
    self~assertSame(0, "110000"b)
 
 
+-- constant symbols in exponential notation: a sign is part of the symbol
+-- only when it follows the "E" of a number, as in 1E+2 or .5E-3
+
+::method test_constant_symbol_signed_exponent
+  self~assertSame("1E+2", self~runDynamicSource("return 1E+2"))
+  self~assertSame("1E+2", self~runDynamicSource("return 1e+2"))
+  self~assertSame("1.5E-3", self~runDynamicSource("return 1.5E-3"))
+  self~assertSame(".5E+1", self~runDynamicSource("return .5E+1"))
+  self~assertSame("1.E+2", self~runDynamicSource("return 1.E+2"))
+  self~assertSame("007E-007", self~runDynamicSource("return 007E-007"))
+  self~assertSame(103, self~runDynamicSource("return 1E2+3"))
+  self~assertSame(103, self~runDynamicSource("return 1E+2+3"))
+
+-- any other symbol character after the "E" means the symbol is not a
+-- number, so a sign after it is an operator, not part of the symbol:
+-- 1EA+1 is 1EA + 1 (up to r13273, the whole of "1EA+1" was taken as a
+-- single constant symbol)
+::method test_constant_symbol_sign_after_letter
+  self~assertRuntimeError(41.1, "return 1EA+1")
+
+::method test_constant_symbol_sign_after_e
+  self~assertRuntimeError(41.1, "return 1Ee-2")
+
+::method test_constant_symbol_sign_after_period
+  self~assertRuntimeError(41.1, "return 1E.+1")
+
+::method test_constant_symbol_sign_after_letter_decimal
+  self~assertRuntimeError(41.1, "return 1.5EA-2")
+
+::method test_constant_symbol_sign_after_exponent
+  self~assertRuntimeError(41.1, "return 12E3E+1")
+
+-- a symbol starting with a period that is not a number is an environment
+-- symbol: .5EA, like .5A, is looked up in the environment (up to r13273,
+-- .5EA was a constant symbol, and .5EA+1 a single constant symbol)
+::method test_environment_symbol_after_exponent_letter
+  .local~setEntry("5EA", "from .local")
+  .local~setEntry("5A", "also from .local")
+  v1 = self~runDynamicSource("return .5EA")
+  v2 = self~runDynamicSource("return .5A")
+  .local~remove("5EA")
+  .local~remove("5A")
+  self~assertSame("from .local", v1)
+  self~assertSame("also from .local", v2)
+
+::method test_environment_symbol_sign_after_exponent_letter
+  .local~setEntry("5EA", 10)
+  v = self~runDynamicSource("return .5EA+1")
+  .local~remove("5EA")
+  self~assertSame(11, v)
+
 ::options all syntax
