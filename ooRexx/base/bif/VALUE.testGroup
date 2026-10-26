@@ -349,6 +349,28 @@ return testResult
     .environment~remove('UHU')      -- delete entry in .environment
     self~assertSame('.UHU', VALUE('UhU', , ''))
 
+-- bug #2080: VALUE() used to accept, and even assign, invalid names
+-- like "A23E+2" or "X.E+2"
+::method test_value_signed_exponent_get
+    self~expectSyntax(40.26)
+    xre = value('A23E+2')
+
+::method test_value_signed_exponent_set
+    self~expectSyntax(40.26)
+    xre = value('A23E+2', 'something')
+
+::method test_value_signed_exponent_compound_get
+    self~expectSyntax(40.26)
+    xre = value('X.E+2')
+
+::method test_value_signed_exponent_compound_set
+    self~expectSyntax(40.26)
+    xre = value('X.E-2', 'something')
+
+::method test_value_signed_exponent_number
+    self~assertSame('1E+2', value('1E+2'))
+    self~assertSame('.5E-3', value('.5e-3'))
+
 
 
 

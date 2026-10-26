@@ -128,11 +128,71 @@ return testResult
 ::method 'test026'
     self~assertSame('BAD', symbol('1E1 '))
 
+-- test027 and test028 expected 'LIT' up to r13273: a sign can only be part
+-- of a symbol in the exponent of a number, so neither string is a symbol
+-- (the language parser reads them as 1E1E + 1 and 1GARBAGE + 1), see
+-- bug #2080
 ::method 'test027'
-    self~assertSame('LIT', symbol('1E1E+1'))
+    self~assertSame('BAD', symbol('1E1E+1'))
 
 ::method 'test028'
-    self~assertSame('LIT', symbol('1Garbage+1'))
+    self~assertSame('BAD', symbol('1Garbage+1'))
+
+-- bug #2080: a sign preceded by "E" in something that is not a number
+::method 'test029'
+    self~assertSame('BAD', symbol('A23E+2'))
+
+::method 'test030'
+    self~assertSame('BAD', symbol('A23E-2'))
+
+::method 'test031'
+    self~assertSame('BAD', symbol('E+2'))
+
+::method 'test032'
+    self~assertSame('BAD', symbol('e-2'))
+
+::method 'test033'
+    self~assertSame('BAD', symbol('X1E+2'))
+
+::method 'test034'
+    self~assertSame('BAD', symbol('.E+2'))
+
+::method 'test035'
+    self~assertSame('BAD', symbol('1AE+2'))
+
+::method 'test036'
+    self~assertSame('BAD', symbol('1E2E+3'))
+
+::method 'test037'
+    self~assertSame('BAD', symbol('X.E+2'))
+
+::method 'test038'
+    self~assertSame('BAD', symbol('A.B.E-2'))
+
+::method 'test039'
+    self~assertSame('BAD', symbol('STEM.1E+2'))
+
+::method 'test040'
+    self~assertSame('BAD', symbol('1..E+2'))
+
+::method 'test041'
+    self~assertSame('BAD', symbol('+2'))
+
+::method 'test042'
+    self~assertSame('BAD', symbol('-E1'))
+
+-- bug #2080: valid numbers in exponential notation must still be symbols
+::method 'test043'
+    self~assertSame('LIT', symbol('.5E+3'))
+
+::method 'test044'
+    self~assertSame('LIT', symbol('1.E+2'))
+
+::method 'test045'
+    self~assertSame('LIT', symbol('12.34e-5'))
+
+::method 'test046'
+    self~assertSame('LIT', symbol('007E+007'))
 
 -- from bif.testgroup
    -- test the BIF, using examples from the documentation

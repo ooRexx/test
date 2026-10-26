@@ -427,4 +427,16 @@ return erg
   self~assertFalse(datatype(-number * 9, "Internal whole"))
 
 
+-- bug #2080: a sign preceded by "E" in something that is not a number
+-- is neither a symbol nor a variable name
+::method test_datatype_symbol_signed_exponent
+  do name over 'A23E+2', 'E-2', 'X.E+2', 'ABC.DEF.E-1', '.E+2', '1AE+2', '1Garbage+1'
+    self~assertFalse(datatype(name, 'S'), name)
+    self~assertFalse(datatype(name, 'V'), name)
+  end
+  do number over '1E+2', '.5E-3', '1.E+2', '12.34e-5'
+    self~assertTrue(datatype(number, 'S'), number)
+    self~assertFalse(datatype(number, 'V'), number)
+  end
+
 ::options novalue error
