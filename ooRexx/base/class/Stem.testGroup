@@ -767,6 +767,25 @@ makeColl: procedure
 
 
 
+::method test_string_argument
+  -- bug #1880: a stem passed as a string argument uses its default value
+  a. = 'b'
+  self~assertEquals(2, 'abc'~pos(a.))
+  self~assertEquals(2, 'ABC'~caselessPos(a.))
+  self~assertSame('b', .mutableBuffer~new(a.)~string)
+
+  s = .stem~new('c')
+  self~assertEquals(3, 'abc'~pos(s))
+
+  -- an implicitly created stem: its default value is its name
+  drop c.
+  self~assertEquals(2, 'xC.'~pos(c.))
+
+::method test_string_argument_external
+  -- bug #1880: the same for an external native routine
+  a. = 0
+  self~assertEquals(0, SysSleep(a.))
+
 ::method "test_unknown_error1"
   expose collDir clz bUserDefinedIndex bSingleItem o1 o2
 
