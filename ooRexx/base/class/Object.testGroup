@@ -1142,6 +1142,15 @@ return testResult
 
 
 
+-- request method (bug #1904)
+::method test_request_no_make_method
+  -- no MAKEFOO method: a matching class id returns the receiver
+  o = .object~subclass("FOO")~new
+  self~assertSame(o, o~request("FOO"))
+  self~assertSame(o, o~request("foo"))
+  self~assertNil(o~request("BAR"))
+
+
 -- TODO:  add UNKNOWN method tests
 -- TODO:  add hashcode/== override tests for collections.
 
