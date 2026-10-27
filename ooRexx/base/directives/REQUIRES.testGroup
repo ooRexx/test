@@ -338,6 +338,36 @@ return testResult
 -- 1) .cls, 2) parent extension, 3) .rex, 4) without extension
 -- NOTE: required files, once loaded, are cached, which means we will
 -- have to create differently named groups of test files for each test
+::method test_circular_requires
+  -- bug #1837: circular ::REQUIRES references are detected
+  file1 = .TemporaryTestFile~new(self, "circular_a.cls")
+  file1~create(("::requires 'circular_b.cls'", "::class circulara public"))
+  file2 = .TemporaryTestFile~new(self, "circular_b.cls")
+  file2~create(("::requires 'circular_a.cls'", "::class circularb public"))
+
+  self~expectSyntax(98.952)
+  self~runDynamicSource(("return 1", "::requires 'circular_a.cls'"))
+
+::method test_circular_requires_self
+  -- bug #1837: a package that requires itself
+  file = .TemporaryTestFile~new(self, "circular_self.cls")
+  file~create(("::requires 'circular_self.cls'", "::class circularself public"))
+
+  self~expectSyntax(98.952)
+  self~runDynamicSource(("return 1", "::requires 'circular_self.cls'"))
+
+::method test_shared_requires_not_circular
+  -- a package required twice along different paths is not circular
+  file1 = .TemporaryTestFile~new(self, "shared_c.cls")
+  file1~create(("::class sharedc public", "::constant testValue 123"))
+  file2 = .TemporaryTestFile~new(self, "shared_b.cls")
+  file2~create(("::requires 'shared_c.cls'", "::class sharedb public", "::constant testValue 456"))
+  file3 = .TemporaryTestFile~new(self, "shared_a.cls")
+  file3~create(("::requires 'shared_b.cls'", "::requires 'shared_c.cls'", "::class shareda public", "::constant testValue 789"))
+
+  ret = self~runDynamicSource(("return .shareda~testValue .sharedb~testValue .sharedc~testValue", "::requires 'shared_a.cls'"))
+  self~assertEquals("789 456 123", ret)
+
 ::method test_search_order_cls
   keep = self~createRequires("search_order_cls", ("cls", "testGroup", "rex", "other", ""))
 
