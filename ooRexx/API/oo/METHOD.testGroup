@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2008-2025 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2008-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -1480,6 +1480,38 @@ return .ooTestResult~new(5)~~addException(err)
   a = tester~TestNewArray(10)
   self~assertSame(10, a~size)
   self~assertSame(0, a~items)
+
+-- NewArray() with a size above the maximum array size must raise 93.959,
+-- as .array~new does, and never wrap the allocation size around
+::method TestNewArray02
+  tester = .METHODTester~new
+  numeric digits 20
+  self~expectSyntax('93.959') -- An array cannot contain more than &1 elements
+  a = tester~TestNewArray(.RexxInfo~maxArraySize + 1)
+
+-- the allocation size wraps around to exactly the base object size
+::method TestNewArray03
+  tester = .METHODTester~new
+  if .RexxInfo~architecture == 64 then size = 2305843009213693953 -- 2**61 + 1
+  else size = 1073741825                                          -- 2**30 + 1
+  self~expectSyntax('93.959')
+  a = tester~TestNewArray(size)
+
+-- the allocation size wraps around to less than the base object size
+::method TestNewArray04
+  tester = .METHODTester~new
+  if .RexxInfo~architecture == 64 then size = 2305843009213693952 -- 2**61
+  else size = 1073741824                                          -- 2**30
+  self~expectSyntax('93.959')
+  a = tester~TestNewArray(size)
+
+-- the largest size_t
+::method TestNewArray05
+  tester = .METHODTester~new
+  if .RexxInfo~architecture == 64 then size = 18446744073709551615 -- 2**64 - 1
+  else size = 4294967295                                           -- 2**32 - 1
+  self~expectSyntax('93.959')
+  a = tester~TestNewArray(size)
 
 ::method TestArrayOfOne01
   tester = .METHODTester~new
