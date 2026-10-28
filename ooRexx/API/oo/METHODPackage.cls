@@ -189,6 +189,7 @@
 ::method TestCallRoutine EXTERNAL "LIBRARY orxmethod TestCallRoutine"
 ::method TestCallRoutineCondition EXTERNAL "LIBRARY orxmethod TestCallRoutineCondition"
 ::method TestCallRoutineConditionObject EXTERNAL "LIBRARY orxmethod TestCallRoutineConditionObject"
+::method TestSendMessageConditionObject EXTERNAL "LIBRARY orxmethod TestSendMessageConditionObject"
 ::method TestDecodeCondition EXTERNAL "LIBRARY orxmethod TestDecodeCondition"
 ::method TestCallProgram EXTERNAL "LIBRARY orxmethod TestCallProgram"
 ::method TestNewRoutine EXTERNAL "LIBRARY orxmethod TestNewRoutine"
