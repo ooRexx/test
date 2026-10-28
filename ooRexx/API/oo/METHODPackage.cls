@@ -1,6 +1,6 @@
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2008-2024 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2008-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -294,6 +294,25 @@
 ::method TestRaiseExceptionX
   signal on syntax
   forward message(TestRaiseException) continue
+  return .nil
+
+  syntax:
+     return condition('o')
+
+-- returns the condition object of whatever the call raised, or .nil
+::method TestRaiseConditionX
+  signal on syntax name trapped
+  signal on any name trapped
+  forward message("TestRaiseCondition") continue
+  return .nil
+
+  trapped:
+     return condition('o')
+
+-- traps SYNTAX only
+::method TestRaiseConditionSyntaxX
+  signal on syntax
+  forward message("TestRaiseCondition") continue
   return .nil
 
   syntax:
