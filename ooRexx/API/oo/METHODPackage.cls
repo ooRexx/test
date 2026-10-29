@@ -210,6 +210,8 @@
 ::method TestRaiseException2 EXTERNAL "LIBRARY orxmethod TestRaiseException2"
 ::method TestRaiseException EXTERNAL "LIBRARY orxmethod TestRaiseException"
 ::method TestRaiseCondition EXTERNAL "LIBRARY orxmethod TestRaiseCondition"
+::method TestRaiseConditionObject EXTERNAL "LIBRARY orxmethod TestRaiseConditionObject"
+::method TestCallRoutineAndReraise EXTERNAL "LIBRARY orxmethod TestCallRoutineAndReraise"
 ::method TestInterpreterVersion EXTERNAL "LIBRARY orxmethod TestInterpreterVersion"
 ::method TestLanguageLevel EXTERNAL "LIBRARY orxmethod TestLanguageLevel"
 ::method TestNewStringFromAsciiz EXTERNAL "LIBRARY orxmethod TestNewStringFromAsciiz"
@@ -303,7 +305,16 @@
   syntax:
      return condition('o')
 
--- returns the condition object of whatever the call raised, or .nil
+-- these return the condition object of whatever the call raised, or .nil
+::method TestRaiseConditionObjectX
+  signal on syntax name trapped
+  signal on any name trapped
+  forward message("TestRaiseConditionObject") continue
+  return .nil
+
+  trapped:
+     return condition('o')
+
 ::method TestRaiseConditionX
   signal on syntax name trapped
   signal on any name trapped
@@ -313,7 +324,24 @@
   trapped:
      return condition('o')
 
--- traps SYNTAX only
+::method TestCallRoutineAndReraiseX
+  signal on syntax name trapped
+  signal on any name trapped
+  forward message("TestCallRoutineAndReraise") continue
+  return .nil
+
+  trapped:
+     return condition('o')
+
+-- these trap SYNTAX only
+::method TestRaiseConditionObjectSyntaxX
+  signal on syntax
+  forward message("TestRaiseConditionObject") continue
+  return .nil
+
+  syntax:
+     return condition('o')
+
 ::method TestRaiseConditionSyntaxX
   signal on syntax
   forward message("TestRaiseCondition") continue
