@@ -99,6 +99,7 @@
 ::routine TestResolveStemVariable PUBLIC EXTERNAL "LIBRARY orxfunction TestResolveStemVariable"
 ::routine TestFindContextClass PUBLIC EXTERNAL "LIBRARY orxfunction TestFindContextClass"
 ::routine TestAddCommandEnvironment PUBLIC EXTERNAL "LIBRARY orxfunction"
+::routine TestNestedSetCallerVariable PUBLIC EXTERNAL "LIBRARY orxfunction"
 
 ::routine TestRaiseException0 EXTERNAL "LIBRARY orxfunction TestRaiseException0"
 ::routine TestRaiseException1 EXTERNAL "LIBRARY orxfunction TestRaiseException1"
