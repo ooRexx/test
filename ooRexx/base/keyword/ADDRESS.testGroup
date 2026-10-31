@@ -1416,6 +1416,68 @@ end
 
   call directory original
 
+-- the I/O configuration set by ADDRESS ... WITH in an internal routine
+-- (directly or through INTERPRET) is the routine's: it does not change its
+-- caller's, even when the caller has a configuration of its own
+::method test_with_internal_routine_keeps_caller_config
+  address value address() with output stem m.
+  call withA
+  return
+withA:
+  -- an internal routine with its own configuration calls one that sets another
+  address value address() with output stem a.
+  call withB
+  a.0 = 0; b.0 = 0
+  "echo x"
+  self~assertSame(1, a.0, "output must still go to the caller's stem a.")
+  self~assertSame(0, b.0, "output must not go to the callee's stem b.")
+  return
+withB:
+  address value address() with output stem b.
+  return
+
+::method test_with_interpret_internal_routine_keeps_caller_config
+  address value address() with output stem m.
+  call withA
+  return
+withA:
+  address value address() with output stem a.
+  call withB
+  a.0 = 0; b.0 = 0
+  "echo x"
+  self~assertSame(1, a.0, "output must still go to the caller's stem a.")
+  self~assertSame(0, b.0, "output must not go to the callee's stem b.")
+  return
+withB:
+  interpret "address value address() with output stem b."
+  return
+
+::method test_with_interpret_keeps_caller_config
+  address value address() with output stem m.
+  call withB
+  m.0 = 0; b.0 = 0
+  "echo x"
+  self~assertSame(1, m.0, "output must still go to the caller's stem m.")
+  self~assertSame(0, b.0, "output must not go to the routine's stem b.")
+  return
+withB:
+  interpret "address value address() with output stem b."
+  return
+
+::method test_with_interpret_sets_routine_config
+  -- what INTERPRET sets is the routine's
+  address value address() with output stem m.
+  call withB
+  return
+withB:
+  interpret "address value address() with output stem b."
+  m.0 = 0; b.0 = 0
+  "echo x"
+  self~assertSame(1, b.0, "output must go to the stem b. set by INTERPRET")
+  self~assertSame(0, m.0, "output must not go to the caller's stem m.")
+  return
+
+
 ::class ArrayInputStream public inherit InputStream
 ::method init
   expose currentLine lines

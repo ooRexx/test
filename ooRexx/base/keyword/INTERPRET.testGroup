@@ -119,4 +119,49 @@ return testResult
   self~assertSame("ENGINEERING ENGINEERING ENGINEERING ENGINEERING", form form() .context~form)
 
 
+-- an INTERPRETed SIGNAL ON or CALL ON in an internal routine sets the trap
+-- for that routine only, not for its caller, which already has a trap table
+-- (from a CALL ON or SIGNAL ON turned off); the programs run as routines of
+-- their own, without this package's ::OPTIONS ALL SYNTAX
+::method test_interpret_trap_internal_routine_signal
+  r = .Routine~new("t", self~trapLeakProgram("call", "signal on notready name t"))
+  self~assertSame("trapped NOTREADY | the caller goes on", r~call)
+
+::method test_interpret_trap_internal_routine_call
+  r = .Routine~new("t", self~trapLeakProgram("call", "call on notready name t"))
+  self~assertSame("trapped NOTREADY | the caller goes on", r~call)
+
+::method test_interpret_trap_nested_interpret
+  r = .Routine~new("t", self~trapLeakProgram("call", "interpret 'signal on notready name t'"))
+  self~assertSame("trapped NOTREADY | the caller goes on", r~call)
+
+::method test_interpret_trap_internal_routine_caller_signal
+  r = .Routine~new("t", self~trapLeakProgram("signal", "signal on notready name t"))
+  self~assertSame("trapped NOTREADY | the caller goes on", r~call)
+
+-- a program for the tests above: the routine traps a NOTREADY with the
+-- INTERPRETed trap; then a NOTREADY in the caller, which does not trap it,
+-- must be ignored
+::method trapLeakProgram private
+  use strict arg callerTrap, trap
+  file = "INTERPRET-no-such-file.tmp"
+  return ( -
+    callerTrap 'on halt name h', -
+    callerTrap 'off halt', -
+    'r = sub()', -
+    'x = charin("'file'")', -
+    'if symbol("GOT") == "VAR" then return r "| the routine''s trap ran in the caller"', -
+    'return r "| the caller goes on"', -
+    'h: return', -
+    'sub: procedure', -
+    '  got = ""', -
+    '  interpret "'trap'"', -
+    '  x = charin("'file'")', -
+    '  if got \== "" then return "trapped" got', -
+    '  return "not trapped"', -
+    't: got = condition("C")', -
+    '  return "trapped" got' -
+  )
+
+
 ::options all syntax
