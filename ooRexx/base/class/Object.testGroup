@@ -1150,6 +1150,28 @@ return testResult
   self~assertSame(o, o~request("foo"))
   self~assertNil(o~request("BAR"))
 
+::method test_request_make_method
+  -- a MAKExxx method is used even if the class id matches
+  o = .RequestMakeTester~new
+  self~assertSame("made", o~request("RequestMakeTester"))
+
+::method test_request_array_subclass_named_array
+  -- bug #1904: a subclass of Array whose id is also ARRAY
+  a = .array~subclass("ARRAY")~of(1, 3, 5)
+  r = a~request("ARRAY")
+  self~assertTrue(r~isInstanceOf(.array))
+  self~assertSame(.array, r~class)
+  self~assertSameList((1, 3, 5), r)
+
+::method test_request_sparse_array
+  -- bug #1904: request("ARRAY") uses MAKEARRAY, which returns a non-sparse array
+  a = .array~new(5)
+  a[1] = 'a'
+  a[5] = 'b'
+  r = a~request("ARRAY")
+  self~assertEquals(2, r~size)
+  self~assertSameList(('a', 'b'), r)
+
 
 -- TODO:  add UNKNOWN method tests
 -- TODO:  add hashcode/== override tests for collections.
@@ -1527,6 +1549,11 @@ return testResult
 ::class ClassWithUninitClassMethod subclass UninitTester
 ::method uninit class
   .UninitTracker~recordUninit(self)
+
+
+::class RequestMakeTester
+::method makeRequestMakeTester
+  return "made"
 
 
 -- we have a few test cases relying on implicit STRING
