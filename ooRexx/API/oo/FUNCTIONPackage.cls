@@ -1,6 +1,6 @@
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2008-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2008-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -110,6 +110,7 @@
 ::routine TestThrowException1            EXTERNAL "LIBRARY orxfunction"
 ::routine TestThrowException2            EXTERNAL "LIBRARY orxfunction"
 ::routine TestNestedAttach               EXTERNAL "LIBRARY orxfunction"
+::routine TestHaltThread PUBLIC EXTERNAL "LIBRARY orxfunction TestHaltThread"
 
 
 ::class TypeConstants PUBLIC
