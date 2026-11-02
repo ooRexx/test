@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2023 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -175,6 +175,44 @@ return testResult
     state = "internal"
     return
 
+
+-- the handler of a CALL ON in a method is an internal routine of the
+-- method: like one called with CALL, it can send private messages to SELF
+::method test_on_handler_private_message
+  state = ""
+  call on notready name sendPrivate
+  call charin "/"
+  call off notready
+  self~assertSame("private method ran", state)
+
+  -- the same handler, called with CALL
+  state = ""
+  call sendPrivate
+  self~assertSame("private method ran", state)
+  return
+
+  sendPrivate:
+    state = self~privateForCallOn
+    return
+
+::method test_on_any_handler_private_message
+  -- with CALL ON ANY, in an internal routine of the method
+  call callOnAny
+  self~assertSame("private method ran", state)
+  return
+
+  callOnAny:
+    state = ""
+    call on any name sendPrivate
+    call charin "/"
+    return
+
+  sendPrivate:
+    state = self~privateForCallOn
+    return
+
+::method privateForCallOn private
+  return "private method ran"
 
 ::method test_off
   call off any
