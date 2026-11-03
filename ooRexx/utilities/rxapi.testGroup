@@ -66,6 +66,29 @@ else
   self~assertTrue(output[2]~startsWith(expected), output[2] "should start with" expected)
 
 
+::method test_unwritable_runtime_dir
+  -- bug #2135: an XDG_RUNTIME_DIR where we cannot create files (say, a daemon
+  -- started with sudo that inherited another user's) must be skipped: rxapi
+  -- could not create its lock file there, and every new interpreter would
+  -- then wait about two seconds for a server that never comes up.
+  -- When running as root every directory is writable, and this proves nothing
+  rexx = .RexxInfo~executable
+  if rexx == .nil then return -- we don't know which rexx to run
+  serviceDir = serviceDir()
+  unwritable = serviceDir"/ooRexx-test-unwritable-"random(99999)
+  self~assertSame(0, SysMkDir(unwritable))
+  address system "chmod 555" unwritable
+  -- once with our own location, once with an unwritable XDG_RUNTIME_DIR in
+  -- front of it: both runs talk to the rxapi this test suite already uses
+  normal = runRexx(rexx, "XDG_RUNTIME_DIR="serviceDir "TMPDIR="serviceDir)
+  skipped = runRexx(rexx, "XDG_RUNTIME_DIR="unwritable "TMPDIR="serviceDir)
+  address system "chmod 755" unwritable
+  call SysRmDir unwritable
+  self~assertSame("1", normal[1], "rexx with XDG_RUNTIME_DIR="serviceDir)
+  self~assertSame("1", skipped[1], "rexx with XDG_RUNTIME_DIR="unwritable)
+  self~assertTrue(skipped[2] - normal[2] < 1.5, "an unwritable XDG_RUNTIME_DIR made rexx take" skipped[2] "seconds instead of" normal[2])
+
+
 ::method test_rxapi_wait_releases_kernel_lock
   -- bug #2115: while the interpreter waits for rxapi to say whether a name
   -- is in the macrospace (an external call that is not resolved before the
@@ -96,6 +119,25 @@ else
 ::method q
   use strict arg string
   return '"'string'"'
+
+
+-- the directory where rxapi keeps its files for this process (see
+-- getServiceLocation in SysCSStream.cpp)
+::routine serviceDir
+  do name over "XDG_RUNTIME_DIR", "TMPDIR"
+    dir = value(name, , "ENVIRONMENT")
+    if dir \== "", dir~length < 80, SysIsFileDirectory(dir) then
+      return dir
+  end
+  return "/tmp"
+
+-- run rexx -e "say 1" with an environment; return its output and its time
+::routine runRexx
+  use arg rexx, environment
+  output = .Array~new
+  call time "R"
+  address system "env" environment '"'rexx~absolutePath'"' '-e "say 1"' with output using (output) error using (.Array~new)
+  return .Array~of(output[1], time("E"))
 
 
 -- the helper for test_rxapi_wait_releases_kernel_lock, run with its own
