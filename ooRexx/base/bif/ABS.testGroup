@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2005-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2005-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -99,7 +99,7 @@ return testResult
    self~assertSame(ABS( 0 + '  31 ' ), '31')
 
 ::method "test_14"
-   self~expectSyntax(93.943)
+   self~expectSyntax(40.11)
    self~assertSame(ABS(' 0 + 31 '), '31')
 
 ::method "test_15"
@@ -127,7 +127,7 @@ return testResult
    self~assertSame(ABS('-'||2||'.'||'E+3'), '2000')
 
 ::method "test_22"
-   self~expectSyntax(93.943)
+   self~expectSyntax(40.11)
    self~assertSame(ABS('a'), 'a')
 
 ::method "test_23"
@@ -160,20 +160,20 @@ return testResult
    self~assertSame("ABS"(10.5e12-1389004007), '10.499E+12')
 
 ::method "test_29"
-   self~expectSyntax(93.943)
+   self~expectSyntax(40.11)
    x = ABS(1E1234567890)
 
 ::method "test_30"
-   self~expectSyntax(93.943)
+   self~expectSyntax(40.11)
    self~assertSame(ABS(novalue), 1)
 
 ::method "test_31"
-   self~expectSyntax(93.943)
+   self~expectSyntax(40.11)
    three = 3
    self~assertSame(ABS(stem.three), 3)
 
 ::method "test_ABS_subTest32"
-   self~expectSyntax(93.943)
+   self~expectSyntax(40.11)
    self~assertSame(ABS(invalid), 3)
 
 ::method "test_33"
@@ -254,5 +254,5 @@ return testResult
    x=abs()
 
 ::method "test_105"
-   self~expectSyntax(93.943)
+   self~expectSyntax(40.11)
    x=abs('A')

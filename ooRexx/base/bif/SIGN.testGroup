@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -93,35 +93,35 @@ return testResult
     self~assertSame('1', sign(9e999999999))
 
 ::method 'test015'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     if .ooRexxUnit.architecture == 32 then
         xre = sign('999999999e999999999')
     else
         xre = sign('999999999e999999999999999999')
 
 ::method 'test016'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     if .ooRexxUnit.architecture == 32 then
        xre = sign('-1.0e-999999999')
     else
        xre = sign('-1.0e-999999999999999999')
 
 ::method 'test017'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     if .ooRexxUnit.architecture == 32 then
         xre = sign('0.1e-999999999')
     else
         xre = sign('0.1e-999999999999999999')
 
 ::method 'test018'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     if .ooRexxUnit.architecture == 32 then
         xre = sign('0.1e-9999999999')
     else
         xre = sign('0.1e-9999999999999999999')
 
 ::method 'test019'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     if .ooRexxUnit.architecture == 32 then
         xre = sign('0.1e9999999999')
     else
@@ -131,7 +131,7 @@ xre = sign('0.1e9999999999999999999')
     self~assertSame('1', sign('3132'x))
 
 ::method 'test021'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     if .ooRexxUnit.architecture == 32 then
         xre = sign(999e999999999)
     else
@@ -211,14 +211,14 @@ xre = sign('0.1e9999999999999999999')
     self~assertSame('-1', sign('-'||'12'))
 
 ::method 'test041'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     xre = sign('-'||'-12')
 
 ::method 'test042'
     self~assertSame('1', sign('1'||'23'||'456'||'7890'))
 
 ::method 'test043'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     xre = sign('a')
 
 ::method 'test044'
@@ -229,7 +229,7 @@ xre = sign('0.1e9999999999999999999')
     self~assertSame('-1', sign('17'-'1.e2'))
 
 ::method 'test046'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     xre = sign('17-1.e2')
 
 ::method 'test047'

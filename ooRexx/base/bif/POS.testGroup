@@ -241,11 +241,11 @@ return testResult
     self~assertSame('3', pos("wuv","uvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvwuvw", 1))
 
 ::method 'test092'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre=pos('-','--------',0)
 
 ::method 'test093'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre=pos('-','--------',-12)
 
 ::method 'test094'
@@ -293,7 +293,7 @@ return testResult
     xre = pos('34','123456789',1,'xxx')
 
 ::method testRange03
-    self~expectSyntax(93.923)
+    self~expectSyntax(40.13)
     xre = pos('-','--------',1,-12)
 
 ::method testRange04

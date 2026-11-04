@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -369,7 +369,7 @@ return testResult
     self~assertSame('1', lastPos('4a'x,'4a'x,2))
 
 ::method 'test093'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre = lastPos('4b'x,'4a'x,0)
 
 ::method 'test094'
@@ -421,7 +421,7 @@ return testResult
     self~assertSame('0', lastPos('0',.v26,1))
 
 ::method 'test110'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre = lastPos('A     B     C     D     E     ',.v26,-1)
 
 ::method 'test111'
@@ -685,7 +685,7 @@ return testResult
     xre = lastPos('34','aaaaabcdef',1,'xxx')
 
 ::method testRange03
-    self~expectSyntax(93.923)
+    self~expectSyntax(40.13)
     xre = lastPos('-','aaaaabcdef',1,-12)
 
 ::method testRange04

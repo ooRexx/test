@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -98,7 +98,7 @@ return testResult
     self~assertSame('-2000', trunc('-'||'2'||'.'||'E'||'+'||'3'))
 
 ::method 'test014'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     xre = trunc('AB.CD')
 
 ::method 'test015'
@@ -177,7 +177,7 @@ return testResult
     self~assertSame(copies('3',9)||copies('0',99991)||'.000000000000000', trunc(XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX,15))
 
 ::method 'test033'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     xre=trunc(nov,5)
 
 ::method 'test034'
@@ -189,7 +189,7 @@ return testResult
     xre=trunc(nov1,no.v2)
 
 ::method 'test036'
-    self~expectSyntax(93.943)
+    self~expectSyntax(40.11)
     xre=trunc(nov,5)
 
 ::method 'test037'

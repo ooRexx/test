@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2005-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2005-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -82,7 +82,7 @@ return testResult
    self~assertSame(CENTER('41'x,3), ' A ')
 
 ::method "test_11"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    self~assertSame(CENTER('abc','-123'), 'abc')
 
 ::method "test_12"
@@ -205,11 +205,11 @@ return testResult
    self~assertSame(CENTER('12345ZYXWV','    15      '), '  12345ZYXWV   ')
 
 ::method "test_45"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    self~assertSame(CENTER('12345ZYXWV','    -5      '), '')
 
 ::method "test_46"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    self~assertSame(CENTER('12345ZYXWV','   - 5      '), '')
 
 ::method "test_47"
@@ -307,17 +307,17 @@ return testResult
    self~assertSame(CENTER(AA,a+b), ' A ')
 
 ::method "test_71"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    AA  ='A'
    self~assertSame(CENTER(AA,-2), ' A ')
 
 ::method "test_72"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    AA  ='A'
    self~assertSame(CENTER(AA,-0.03E2), ' A ')
 
 ::method "test_73"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    AA  ='A'
    self~assertSame(CENTER(AA,'  -3 '), ' A ')
 
@@ -392,17 +392,17 @@ return testResult
    self~assertSame(CENTER(Z1,a+b), ' A ')
 
 ::method "test_91"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    Z1  ='A'
    self~assertSame(CENTER(Z1,-2), ' A ')
 
 ::method "test_92"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    Z1  ='A'
    self~assertSame(CENTER(Z1,-0.03E2), ' A ')
 
 ::method "test_93"
-   self~expectSyntax(93.923)
+   self~expectSyntax(40.13)
    Z1  ='A'
    self~assertSame(CENTER(Z1,'  -3 '), ' A ')
 

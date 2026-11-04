@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -180,15 +180,15 @@ return testResult
     self~assertSame('0', verify('',noval.12))
 
 ::method 'test039'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = verify('','',xov)
 
 ::method 'test040'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = verify('','',xova.)
 
 ::method 'test041'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = verify('','',xoval.12)
 
 ::method 'test042'
@@ -291,7 +291,7 @@ return testResult
     self~assertSame('1', verify('abc','','n'))
 
 ::method 'test070'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = verify('abc','','o')
 
 ::method 'test071'
@@ -301,7 +301,7 @@ return testResult
     self~assertSame('0', verify('','','n'))
 
 ::method 'test073'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = verify('','','o')
 
 ::method 'test074'
@@ -314,11 +314,11 @@ return testResult
     self~assertSame('0', verify('abc','','n',4))
 
 ::method 'test077'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = verify('abc','','o',4)
 
 ::method 'test078'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre = verify('abc','','m',0)
 
 ::method 'test079'
@@ -402,7 +402,7 @@ return testResult
     xre = verify('ABCDEF','ABC',,2,'xxx')
 
 ::method testRange03
-    self~expectSyntax(93.923)
+    self~expectSyntax(40.13)
     xre = verify('ABCDEF','ABC',,2,-12)
 
 ::method testRange04

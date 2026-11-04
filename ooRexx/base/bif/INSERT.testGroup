@@ -165,7 +165,7 @@ return testResult
     xre = insert('A',.v30,1.2)
 
 ::method 'test033'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = insert('A',.v30,'-31')
 
 ::method 'test034'

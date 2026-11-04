@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -52,7 +52,7 @@ return testResult
 
 ::method 'test01'
     vblank = ' '
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     r = delStr(vblank,0)
 
 ::method 'test02'
@@ -107,7 +107,7 @@ return testResult
     r = delStr(v30,1.2)
 
 ::method 'test15'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     r = delStr(v30,'-31')
 
 ::method 'test16'
@@ -141,7 +141,7 @@ return testResult
 
 ::method 'test23'
     vblank = ' '
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     r = delStr(vblank,0,'31'x)
 
 ::method 'test24'
@@ -303,7 +303,7 @@ return testResult
 
 ::method test_args_two_start_zero
   -- 93.924:  Invalid position argument specified
-  self~expectSyntax(93.924)
+  self~expectSyntax(40.14)
   call delstr 123456, 0
 
 ::method test_args_two_start
@@ -314,7 +314,7 @@ return testResult
 
 ::method test_args_two_length_negative
   -- 93.923:  Invalid length argument specified
-  self~expectSyntax(93.923)
+  self~expectSyntax(40.13)
   call delstr 123456, , -1
 
 ::method test_args_two_length
@@ -327,12 +327,12 @@ return testResult
 
 ::method test_args_three_start_zero
   -- 93.924:  Invalid position argument specified
-  self~expectSyntax(93.924)
+  self~expectSyntax(40.14)
   call delstr 123456, 0, 1
 
 ::method test_args_three_length_negative
   -- 93.923:  Invalid length argument specified
-  self~expectSyntax(93.923)
+  self~expectSyntax(40.13)
   call delstr 123456, 1, -1
 
 ::method test_args_three_length

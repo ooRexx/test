@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -110,7 +110,7 @@ return testResult
     self~assertSame('aaa', strip(' aaa ','B','  '))
 
 ::method 'test018'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre=strip(' aaa ','x',' ')
 
 ::method 'test019'
@@ -303,22 +303,22 @@ return testResult
     self~assertSame(.s, strip(.s,,'a'))
 
 ::method 'test073'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = strip(.s,'c','a')
 
 ::method 'test074'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = strip(.s,nov.2)
 
 ::method 'test076'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = strip(nov1,nov2,nov3)
 
 ::method 'test077'
     self~assertSame('NOV', strip(nov))
 
 ::method 'test078'
-    self~expectSyntax(93.915)
+    self~expectSyntax(40.904)
     xre = strip(.s,nov.2)
 
 ::method 'test079'

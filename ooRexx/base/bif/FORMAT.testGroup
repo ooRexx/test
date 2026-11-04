@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -2073,19 +2073,19 @@ return testResult
     xre=format(22287634.9876,1,1,0,2)
 
 ::method test661
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,1,1,-1,-1)
 
 ::method test662
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,1,1,-1,0)
 
 ::method test663
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,1,1,-1,1)
 
 ::method test664
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,1,1,0,-1)
 
 ::method test665
@@ -2097,23 +2097,23 @@ return testResult
     xre=format(22287634.9876,1,1,0,1)
 
 ::method test667
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,1,1,1,-1)
 
 ::method test668
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,0,0,-1,-1)
 
 ::method test669
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,0,0,-1,0)
 
 ::method test670
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,0,0,-1,1)
 
 ::method test671
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,0,0,0,-1)
 
 ::method test672
@@ -2125,7 +2125,7 @@ return testResult
     xre=format(22287634.9876,0,0,0,1)
 
 ::method test674
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,0,0,1,-1)
 
 ::method test675
@@ -2221,15 +2221,15 @@ return testResult
     xre=format(9.99999999,1,0,2,2)
 
 ::method test698
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,-1,0)
 
 ::method test699
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,-1,1)
 
 ::method test700
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,-1,2)
 
 ::method test701
@@ -2241,39 +2241,39 @@ return testResult
     xre=format(9.99999999,1,0,1,2)
 
 ::method test703
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,-1,-1)
 
 ::method test704
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,-1,0)
 
 ::method test705
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,-1,1)
 
 ::method test706
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,0,-1)
 
 ::method test707
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,1,-1)
 
 ::method test708
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,0,0,-1,-1)
 
 ::method test709
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,0,0,-1,0)
 
 ::method test710
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,0,0,-1,1)
 
 ::method test711
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,0,0,0,-1)
 
 ::method test712
@@ -2285,7 +2285,7 @@ return testResult
     xre=format(9.99999999,0,0,0,1)
 
 ::method test714
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,0,0,1,-1)
 
 ::method test715
@@ -2389,19 +2389,19 @@ return testResult
     xre=format(22287634.9876,2,2,0,0)
 
 ::method test740
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,-1,-1,0,0)
 
 ::method test741
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,-1,0,0,0)
 
 ::method test742
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,-1,1,0,0)
 
 ::method test743
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,0,-1,0,0)
 
 ::method test744
@@ -2413,7 +2413,7 @@ return testResult
     xre=format(22287634.9876,0,1,0,0)
 
 ::method test746
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(22287634.9876,1,-1,0,0)
 
 ::method test747
@@ -2529,15 +2529,15 @@ return testResult
     xre=format(9.999999995,1,0,0,2)
 
 ::method test773
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.9999999,1,0,0,-1)
 
 ::method test774
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,1,0,0,-1)
 
 ::method test775
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.999999995,1,0,0,-1)
 
 ::method test776
@@ -2549,7 +2549,7 @@ return testResult
     xre=format(9.999999995,1,0,0,1)
 
 ::method test778
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.9999999,0,0,0,-1)
 
 ::method test779
@@ -2561,7 +2561,7 @@ return testResult
     xre=format(9.9999999,0,0,0,1)
 
 ::method test781
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.99999999,0,0,0,-1)
 
 ::method test782
@@ -2573,7 +2573,7 @@ return testResult
     xre=format(9.99999999,0,0,0,1)
 
 ::method test784
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre=format(9.999999995,0,0,0,-1)
 
 ::method test785

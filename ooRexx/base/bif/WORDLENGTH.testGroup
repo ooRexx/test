@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -98,11 +98,11 @@ return testResult
     self~assertSame('4', wordLength('WORD','31'x))
 
 ::method 'test0009'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre = wordLength('WORD','30'x)
 
 ::method 'test010'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre = wordLength(' ','30'x)
 
 ::method 'test011'
@@ -159,7 +159,7 @@ return testResult
     self~assertSame('4', wordLength(.v8,-4+8))
 
 ::method 'test026'
-    self~expectSyntax(93.924)
+    self~expectSyntax(40.14)
     xre = wordLength(.v8,-4-8)
 
 ::method 'test027'

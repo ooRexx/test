@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2005-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2005-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -78,7 +78,7 @@ return testResult
     self~assertSame('', copies('',' +255 '))
 
 ::method 'test009'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('',' -256 ')
 
 ::method 'test010'
@@ -103,7 +103,7 @@ return testResult
     self~assertSame(copies(' ',256), copies(' ',' +256 '))
 
 ::method 'test017'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(' ',' -32768 ')
 
 ::method 'test018'
@@ -129,7 +129,7 @@ return testResult
     self~assertSame(copies('ASDF',32768), copies('ASDF',' +32768 '))
 
 ::method 'test025'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('ASDF',' -65536 ')
 
 ::method 'test026'
@@ -155,7 +155,7 @@ return testResult
     self~assertSame(copies('AS',65536), copies('AS',' +65536 '))
 
 ::method 'test033'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('AS',' -131072 ')
 
 ::method 'test034'
@@ -184,7 +184,7 @@ return testResult
     self~assertSame('', copies('Q E A D Z C Q E A D Z C Q E A ',' +0 '))
 
 ::method 'test042'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('Q E A D Z C Q E A D Z C Q E A ',' -1 ')
 
 ::method 'test043'
@@ -201,7 +201,7 @@ return testResult
     self~assertSame(copies('X',250), copies('XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',' +1 '))
 
 ::method 'test047'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',' -9 ')
 
 ::method 'test048'
@@ -214,7 +214,7 @@ return testResult
     self~assertSame('     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF', copies('     ASDF',' +9 '))
 
 ::method 'test051'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('     ASDF',' -10 ')
 
 ::method 'test052'
@@ -233,7 +233,7 @@ return testResult
     self~assertSame(copies('ASDF QWER ZXCV'||'ASDF QWER ZXCV',5), copies('ASDF QWER ZXCV',' +10 '))
 
 ::method 'test057'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('ASDF QWER ZXCV',' -11 ')
 
 ::method 'test058'
@@ -256,7 +256,7 @@ return testResult
     self~assertSame('ASDF     '||copies('ASDF     '||'ASDF     ',5), copies('ASDF     ',' +11 '))
 
 ::method 'test064'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('ASDF     ',' -255 ')
 
 ::method 'test065'
@@ -282,7 +282,7 @@ return testResult
     self~assertSame(copies('X ',31875), copies('X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X ',' +255 '))
 
 ::method 'test072'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X ',' -256 ')
 
 ::method 'test073'
@@ -308,7 +308,7 @@ return testResult
     self~assertSame('', copies(''X,' +256 '))
 
 ::method 'test080'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(''X,' -32768 ')
 
 ::method 'test081'
@@ -391,7 +391,7 @@ return testResult
     self~assertSame('', copies('71776572617364667a78637671776572617364667a786376717765726173'x,' +0 '))
 
 ::method 'test106'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('71776572617364667a78637671776572617364667a786376717765726173'x,' -1 ')
 
 ::method 'test107'
@@ -408,7 +408,7 @@ return testResult
     self~assertSame('q e a d z c q e a d z c q e a ', copies('71206520612064207a20632071206520612064207a206320712065206120'x,' +1 '))
 
 ::method 'test111'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('71206520612064207a20632071206520612064207a206320712065206120'x,' -9 ')
 
 ::method 'test112'
@@ -424,7 +424,7 @@ return testResult
     self~assertSame(copies('     asdf',9), copies('202020202061736466'x,' +9 '))
 
 ::method 'test116'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('202020202061736466'x,' -10 ')
 
 ::method 'test117'
@@ -440,7 +440,7 @@ return testResult
     self~assertSame(copies('asdf qwer zxcv',10), copies('617364662071776572207a786376'x,' +10 '))
 
 ::method 'test121'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('617364662071776572207a786376'x,' -11 ')
 
 ::method 'test122'
@@ -463,7 +463,7 @@ return testResult
     self~assertSame(copies('asdf     ',11), copies('617364662020202020'x,' +11 '))
 
 ::method 'test128'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('617364662020202020'x,' -255 ')
 
 ::method 'test129'
@@ -495,7 +495,7 @@ return testResult
     self~assertSame(.true, copies('58205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820'X,' +255 ') == xre)
 
 ::method 'test136'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('58205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820'X,' -256 ')
 
 -- set 2 (Variable/Literal)
@@ -549,7 +549,7 @@ return testResult
     self~assertSame('', copies(.vnull,' +255 '))
 
 ::method 'test146'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vnull,' -256 ')
 
 ::method 'test147'
@@ -571,7 +571,7 @@ return testResult
     self~assertSame(copies(' ',256), copies(.vblank,' +256 '))
 
 ::method 'test153'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vblank,' -32768 ')
 
 ::method 'test154'
@@ -597,7 +597,7 @@ return testResult
     self~assertSame(copies('ASDF',32768), copies(.v4c,' +32768 '))
 
 ::method 'test161'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v4c,' -65536 ')
 
 ::method 'test162'
@@ -623,7 +623,7 @@ return testResult
     self~assertSame(copies('AS',65536), copies(.v2c,' +65536 '))
 
 ::method 'test169'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v2c,' -131072 ')
 
 ::method 'test170'
@@ -652,7 +652,7 @@ return testResult
     self~assertSame('', copies(.v15b,' +0 '))
 
 ::method 'test178'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v15b,' -1 ')
 
 ::method 'test179'
@@ -669,7 +669,7 @@ return testResult
     self~assertSame(copies('X',250), copies(.v250,' +1 '))
 
 ::method 'test183'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v250,' -9 ')
 
 ::method 'test184'
@@ -685,7 +685,7 @@ return testResult
     self~assertSame('     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF', copies(.vb1w,' +9 '))
 
 ::method 'test188'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vb1w,' -10 ')
 
 ::method 'test189'
@@ -701,7 +701,7 @@ return testResult
     self~assertSame(copies('ASDF QWER ZXCVASDF QWER ZXCV',5), copies(.v3w,' +10 '))
 
 ::method 'test193'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v3w,' -11 ')
 
 ::method 'test194'
@@ -724,7 +724,7 @@ return testResult
     self~assertSame('ASDF     '||copies('ASDF     ASDF     ',5), copies(.v1wb,' +11 '))
 
 ::method 'test200'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v1wb,' -255 ')
 
 ::method 'test201'
@@ -750,7 +750,7 @@ return testResult
     self~assertSame(copies('X ',31875), copies(.v125b,' +255 '))
 
 ::method 'test208'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v125b,' -256 ')
 
 ::method 'test209'
@@ -775,7 +775,7 @@ return testResult
     self~assertSame('', copies(.vxnull,' +256 '))
 
 ::method 'test216'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vxnull,' -32768 ')
 
 ::method 'test217'
@@ -858,7 +858,7 @@ return testResult
     self~assertSame('', copies(.v30x,' +0 '))
 
 ::method 'test242'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v30x,' -1 ')
 
 ::method 'test243'
@@ -875,7 +875,7 @@ return testResult
     self~assertSame('q e a d z c q e a d z c q e a ', copies(.v15bx,' +1 '))
 
 ::method 'test247'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v15bx,' -9 ')
 
 ::method 'test248'
@@ -891,7 +891,7 @@ return testResult
     self~assertSame(copies('202020202061736466'x,9), copies(.vb1x,' +9 '))
 
 ::method 'test252'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vb1x,' -10 ')
 
 ::method 'test253'
@@ -907,7 +907,7 @@ return testResult
     self~assertSame(copies('617364662071776572207a786376'x,10), copies(.v3wx,' +10 '))
 
 ::method 'test257'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v3wx,' -11 ')
 
 ::method 'test258'
@@ -930,7 +930,7 @@ return testResult
     self~assertSame(copies('617364662020202020'x,11), copies(.v1xb,' +11 '))
 
 ::method 'test264'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v1xb,' -255 ')
 
 ::method 'test265'
@@ -956,7 +956,7 @@ return testResult
     self~assertSame(copies('X ',31875), copies(.v125bx,' +255 '))
 
 ::method 'test272'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v125bx,' -256 ')
 
 ::method 'test273'
@@ -1115,7 +1115,7 @@ return testResult
     self~assertSame('', copies(.vnull,.np255))
 
 ::method 'test287'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vnull,.nn256)
 
 ::method 'test288'
@@ -1137,7 +1137,7 @@ return testResult
     self~assertSame(copies(' ',256), copies(.vblank,.np256))
 
 ::method 'test294'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vblank,.nn32768)
 
 ::method 'test295'
@@ -1163,7 +1163,7 @@ return testResult
     self~assertSame(copies('ASDF',32768), copies(.v4c,.np32768))
 
 ::method 'test302'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v4c,.nn65536)
 
 ::method 'test303'
@@ -1189,7 +1189,7 @@ return testResult
     self~assertSame(copies('AS',65536), copies(.v2c,.np65536))
 
 ::method 'test310'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v2c,.nn131072)
 
 ::method 'test311'
@@ -1218,7 +1218,7 @@ return testResult
     self~assertSame('', copies(.v15b,.np0))
 
 ::method 'test319'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v15b,.nn1)
 
 ::method 'test320'
@@ -1235,7 +1235,7 @@ return testResult
     self~assertSame(copies('X',250), copies(.v250,.np1))
 
 ::method 'test324'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v250,.nn9)
 
 ::method 'test325'
@@ -1251,7 +1251,7 @@ return testResult
     self~assertSame('     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF     ASDF', copies(.vb1w,.np9))
 
 ::method 'test329'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vb1w,.nn10)
 
 ::method 'test330'
@@ -1267,7 +1267,7 @@ return testResult
     self~assertSame(copies('ASDF QWER ZXCVASDF QWER ZXCV',5), copies(.v3w,.np10))
 
 ::method 'test334'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v3w,.nn11)
 
 ::method 'test335'
@@ -1290,7 +1290,7 @@ return testResult
     self~assertSame('ASDF     '||copies('ASDF     ASDF     ',5), copies(.v1wb,.np11))
 
 ::method 'test341'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v1wb,.nn255)
 
 ::method 'test342'
@@ -1316,7 +1316,7 @@ return testResult
     self~assertSame(copies('X ',31875), copies(.v125b,.np255))
 
 ::method 'test349'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v125b,.nn256)
 
 ::method 'test350'
@@ -1341,7 +1341,7 @@ return testResult
     self~assertSame('', copies(.vxnull,.np256))
 
 ::method 'test357'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vxnull,.nn32768)
 
 ::method 'test358'
@@ -1424,7 +1424,7 @@ return testResult
     self~assertSame('', copies(.v30x,.np0))
 
 ::method 'test383'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v30x,.nn1)
 
 ::method 'test384'
@@ -1441,7 +1441,7 @@ return testResult
     self~assertSame('q e a d z c q e a d z c q e a ', copies(.v15bx,.np1))
 
 ::method 'test388'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v15bx,.nn9)
 
 ::method 'test389'
@@ -1454,7 +1454,7 @@ return testResult
     self~assertSame(copies('202020202061736466'x,9), copies(.vb1x,.np9))
 
 ::method 'test392'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.vb1x,.nn10)
 
 ::method 'test393'
@@ -1470,7 +1470,7 @@ return testResult
     self~assertSame(copies('617364662071776572207a786376'x,10), copies(.v3wx,.np10))
 
 ::method 'test397'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v3wx,.nn11)
 
 ::method 'test398'
@@ -1493,7 +1493,7 @@ return testResult
     self~assertSame(copies('617364662020202020'x,11), copies(.v1xb,.np11))
 
 ::method 'test404'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v1xb,.nn255)
 
 ::method 'test405'
@@ -1519,7 +1519,7 @@ return testResult
     self~assertSame(copies('X ',31875), copies(.v125bx,.np255))
 
 ::method 'test412'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(.v125bx,.nn256)
 
 ::method 'test413'
@@ -2007,11 +2007,11 @@ return testResult
     xre = copies('',.n09E1)
 
 ::method 'test519'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('',.nn256)
 
 ::method 'test520'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(' ',.nn32768)
 
 ::method 'test521'
@@ -2019,7 +2019,7 @@ return testResult
     xre = copies('ASDF',.n11E1)
 
 ::method 'test522'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('ASDF',.nn65536)
 
 ::method 'test523'
@@ -2027,7 +2027,7 @@ return testResult
     xre = copies('AS',.n255E2)
 
 ::method 'test524'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('AS',.nn131072)
 
 ::method 'test525'
@@ -2035,7 +2035,7 @@ return testResult
     xre = copies('QWERASDFZXCVQWERASDFZXCVQWERAS',.n256E2)
 
 ::method 'test526'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('Q E A D Z C Q E A D Z C Q E A ',.nn1)
 
 ::method 'test527'
@@ -2043,15 +2043,15 @@ return testResult
     xre = copies('XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',.n65536E4)
 
 ::method 'test528'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX',.nn9)
 
 ::method 'test529'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('     ASDF',.nn10)
 
 ::method 'test530'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('ASDF QWER ZXCV',.nn11)
 
 ::method 'test531'
@@ -2059,7 +2059,7 @@ return testResult
     xre = copies('ASDF     ',.n01E1)
 
 ::method 'test532'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('ASDF     ',.nn255)
 
 ::method 'test533'
@@ -2067,11 +2067,11 @@ return testResult
     xre = copies('X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X ',.n09E1)
 
 ::method 'test534'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X X ',.nn256)
 
 ::method 'test535'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(''X,.nn32768)
 
 ::method 'test536'
@@ -2091,7 +2091,7 @@ return testResult
     xre = copies('6173'x,.n256E2)
 
 ::method 'test540'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('71776572617364667a78637671776572617364667a786376717765726173'x,.nn1)
 
 ::method 'test541'
@@ -2099,15 +2099,15 @@ return testResult
     xre = copies('71206520612064207a20632071206520612064207a206320712065206120'x,.n65536E4)
 
 ::method 'test542'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('71206520612064207a20632071206520612064207a206320712065206120'x,.nn9)
 
 ::method 'test543'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('202020202061736466'x,.nn10)
 
 ::method 'test544'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('617364662071776572207a786376'x,.nn11)
 
 ::method 'test545'
@@ -2115,7 +2115,7 @@ return testResult
     xre = copies('617364662020202020'x,.n01E1)
 
 ::method 'test546'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('617364662020202020'x,.nn255)
 
 ::method 'test547'
@@ -2123,7 +2123,7 @@ return testResult
     xre = copies('58205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820'X,.n09E1)
 
 ::method 'test548'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('58205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820582058205820'X,.nn256)
 
 ::method 'test549'
@@ -2342,7 +2342,7 @@ return testResult
     self~assertSame('-7-7-7-7-7-7-7', copies(MIN(-7,-3,-4.3),MAX(ABS(-7),ABS(-3.5),ABS(-4))))
 
 ::method 'test592'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies(SIGN(' -0.307 '),SIGN(-4))
 
 ::method 'test593'
@@ -2368,7 +2368,7 @@ return testResult
     self~assertSame(copies('ASDF     ',42), copies('ASDF     ',6*7))
 
 ::method 'test600'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('     ASDF',9-10)
 
 ::method 'test601'
@@ -2387,7 +2387,7 @@ return testResult
     self~assertSame('-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20-20', copies(((2**3)*2)-12*((8**2)-61),84-42))
 
 ::method 'test606'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies((1+1+1+1+1+1+1)*(1+1+1+1+1+1),9-10)
 
 ::method 'test607'
@@ -2409,7 +2409,7 @@ return testResult
     self~assertSame(copies('QWERASDFZXCVQWERASDFZXCVQWERAS',.nv42), copies('QWERASDFZXCVQWERASDFZXCVQWERAS',.nv6*.nv7))
 
 ::method 'test613'
-    self~expectSyntax(93.906)
+    self~expectSyntax(40.13)
     xre = copies('     ASDF',.nv9-.nv10)
 
 ::method 'test614'
