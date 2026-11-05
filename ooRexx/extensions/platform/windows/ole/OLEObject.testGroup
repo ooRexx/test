@@ -155,6 +155,19 @@ trapped:
     self~assertTrue(message~length > 2000, "description too short to test the buffer:" message~length)
     self~assertTrue(message~length < 2100, "message not cut to the buffer:" message~length)
 
+::method 'test_type_mismatch_argument_number'
+    -- Error 92.909 names the first argument that could not be coerced.
+    -- IDispatch::Invoke gives its index in the argument array, where the
+    -- arguments are in reverse order, and the error used to name argument
+    -- index + 1: right only when it was the last one.
+    -- Scripting.FileSystemObject's OpenTextFile(FileName, IOMode, Create,
+    -- Format): neither IOMode nor Format (both long) can be made from "abc".
+    self~assertSame(2, mismatchedArgument("x.txt", "abc"))
+    self~assertSame(4, mismatchedArgument("x.txt", 1, .false, "abc"))
+    self~assertSame(2, mismatchedArgument("x.txt", "abc", .false, 0))
+    -- the middle one of three, which index + 1 got right
+    self~assertSame(2, mismatchedArgument("x.txt", "abc", .false))
+
 ::routine newWatchedRecordset
     -- a client-side Recordset with three records: "one", "two", "three".
     -- The subclass of OLEObject is made here, at run time: a ::CLASS
@@ -200,4 +213,17 @@ trapped:
     if self~mode == "unwanted" then return 5      -- adStatusUnwantedEvent
 
 
+-- the argument number in the 92.909 raised by OpenTextFile with these arguments
+::routine mismatchedArgument
+    fso = .OLEObject~new("Scripting.FileSystemObject")
+    signal on syntax
+    fso~sendWith("OpenTextFile", arg(1, "A"))
+    return "no error"
+syntax:
+    co = condition("o")
+    if co~code \== "92.909" then return co~code co~message
+    return co~additional[1]
+
+
 ::options novalue error
+
