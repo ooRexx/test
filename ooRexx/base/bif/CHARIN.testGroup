@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2005-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2005-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -181,7 +181,7 @@ notready:
   self~assertTrue(fileName \== "")
   self~charInTestingFile = fileName
 
-  self~expectSyntax(93.907)
+  self~expectSyntax(40.14)
   r = charin(fileName, -3, 6)
 
 
@@ -192,7 +192,7 @@ notready:
   self~assertTrue(fileName \== "")
   self~charInTestingFile = fileName
 
-  self~expectSyntax(88.907)
+  self~expectSyntax(40.13)
   r = charin(fileName, , -6)
 
 
@@ -204,7 +204,7 @@ notready:
   self~charInTestingFile = fileName
 
   len = '1234567890'~length + .endOfLine~length
-  self~expectSyntax(88.907)
+  self~expectSyntax(40.13)
   r = charin(fileName, len, -3)
 
 
@@ -215,7 +215,7 @@ notready:
   self~assertTrue(fileName \== "")
   self~charInTestingFile = fileName
 
-  self~expectSyntax(93.907)
+  self~expectSyntax(40.14)
   r = charin(fileName, 0, 6)
 
 -- Tests using 0 for length.

@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -71,11 +71,11 @@ else
   call lineout self~file, , "line"
 
 ::method test_line_negative
-  self~expectSyntax(93.907) -- Method argument 1 must be a positive whole number
+  self~expectSyntax(40.14) -- Method argument 1 must be a positive whole number
   call lineout self~file, , -1
 
 ::method test_line_zero
-  self~expectSyntax(93.907) -- Method argument 1 must be a positive whole number
+  self~expectSyntax(40.14) -- Method argument 1 must be a positive whole number
   call lineout self~file, , 0
 
 ::method test_stdout
