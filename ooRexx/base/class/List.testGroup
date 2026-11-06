@@ -1027,6 +1027,57 @@ makeColl: procedure
   self~expectSyntax(93.903)
   a~"[]="("a")
 
+-- [bugs:#2144] an omitted item left an empty entry that made removeItem,
+-- hasItem and index segfault
+::method "test_insert_no_item"
+  expose collDir clz bUserDefinedIndex bSingleItem o1 o2
+
+  a=clz~of("a", "c")
+  self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
+  a~insert(, a~first)
+
+::method "test_insert_no_item_nil_index"
+  expose collDir clz bUserDefinedIndex bSingleItem o1 o2
+
+  a=clz~of("a", "c")
+  self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
+  a~insert(, .nil)
+
+::method "test_insert_no_args"
+  expose collDir clz bUserDefinedIndex bSingleItem o1 o2
+
+  a=clz~of("a", "c")
+  self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
+  a~insert
+
+::method "test_put_no_item"
+  expose collDir clz bUserDefinedIndex bSingleItem o1 o2
+
+  a=clz~of("a", "c")
+  self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
+  a~put(, a~first)
+
+::method "test_[]=_no_item"
+  expose collDir clz bUserDefinedIndex bSingleItem o1 o2
+
+  a=clz~of("a", "c")
+  self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
+  a~"[]="(, a~first)
+
+::method "test_no_item_list_unchanged"
+  expose collDir clz bUserDefinedIndex bSingleItem o1 o2
+
+  a=clz~of("a", "c")
+  signal on syntax name insertFailed
+  a~insert(, a~first)
+insertFailed:
+  signal on syntax name putFailed
+  a~put(, a~first)
+putFailed:
+  -- no item search here: without the fix it would crash the test run
+  self~assertEquals(2, a~items)
+  self~assertEquals("a,c", a~makeArray~toString(, ","))
+
 
 ::method "test_remove_error1"
   expose collDir clz bUserDefinedIndex bSingleItem o1 o2
