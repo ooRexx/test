@@ -447,6 +447,15 @@ return testResult
   self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
   .Stem~of((1, 2))~removeitem
 
+-- [bugs:#2143] hasItem() and index() w/o args segfault
+::method test_hasItem_no_arg
+  self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
+  .Stem~of((1, 2))~hasItem
+
+::method test_index_no_arg
+  self~expectSyntax(93.903) -- Missing argument in method; argument 1 is required
+  .Stem~of((1, 2))~index
+
 
 ::method "test_removeItem"
   expose collDir clz bUserDefinedIndex bSingleItem o1 o2
