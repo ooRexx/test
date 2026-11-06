@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -491,10 +491,10 @@ return testResult
   self~assertSyntaxError(25.901, "::class test public private")
 
 ::method test_direct_abstract_subclass
-  self~assertSyntaxError(98.989, ("x = .test~new", "::class test abstract"))
+  self~assertRuntimeError(98.989, ("x = .test~new", "::class test abstract"))
 
 ::method test_direct_abstract_mixinclass
-  self~assertSyntaxError(98.989, ("x = .test~new", "::class test abstract mixinclass object"))
+  self~assertRuntimeError(98.989, ("x = .test~new", "::class test abstract mixinclass object"))
 
 ::method test_create_abstract_subclass
   instance = self~runDynamicSource(("return .test~new", "::class test subclass abstractClass", "::class abstractClass abstract"))

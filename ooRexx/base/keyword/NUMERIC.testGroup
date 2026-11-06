@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -642,7 +642,7 @@ return testResult
 
 ::method test_fuzz_default_larger
   -- Value of NUMERIC DIGITS ("5") must exceed value of NUMERIC FUZZ ("5")
-  self~assertSyntaxError(33.1, -
+  self~assertRuntimeError(33.1, -
    "numeric fuzz 0; numeric digits 5; numeric fuzz; ::options fuzz 5")
 
 ::method test_digits_fuzz_default

@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2024 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -171,17 +171,17 @@ return testResult
 ::method test_error_syntax_simple
   -- 98.970:  External command "..." ended with return code ...
   -- also test syntax error message inserts
-  self~assertSyntaxError((98.970, "exit 1", 1), ("'exit 1'", "::options error syntax"))
+  self~assertRuntimeError((98.970, "exit 1", 1), ("'exit 1'", "::options error syntax"))
 
 ::method test_error_syntax_address
-  self~assertSyntaxError((98.970, "exit 2", 2), ("'exit 2'", "::options error syntax"))
+  self~assertRuntimeError((98.970, "exit 2", 2), ("'exit 2'", "::options error syntax"))
 
 ::method test_error_syntax_address_io
-  self~assertSyntaxError((98.970, "exit 100", 100), ("address '' 'exit 100' with output using (.Array~new)", "::options error syntax"))
+  self~assertRuntimeError((98.970, "exit 100", 100), ("address '' 'exit 100' with output using (.Array~new)", "::options error syntax"))
 
 -- if uncaptured, FAILURE is re-raised as ERROR
 ::method test_error_syntax_failure
-  self~assertSyntaxError((98.970, "invalid", 30), ("address 'none' 'invalid'", "::options trace off error syntax"))
+  self~assertRuntimeError((98.970, "invalid", 30), ("address 'none' 'invalid'", "::options trace off error syntax"))
 
 
 -- OPTIONS FAILURE tests
@@ -232,13 +232,13 @@ return testResult
   -- also test syntax error message inserts
   -- this only works on Unix-like systems .. see comment above
   if \.RexxInfo~platform~caselessAbbrev("WINDOWS") then
-    self~assertSyntaxError((98.971, "non-existing", 127), ("address '' 'non-existing' with error using (.Array~new)", "::options trace off failure syntax"))
+    self~assertRuntimeError((98.971, "non-existing", 127), ("address '' 'non-existing' with error using (.Array~new)", "::options trace off failure syntax"))
 
 ::method test_failure_syntax_address
-  self~assertSyntaxError((98.971, "command", 30), ("address 'invalid' 'command'", "::options trace off failure syntax"))
+  self~assertRuntimeError((98.971, "command", 30), ("address 'invalid' 'command'", "::options trace off failure syntax"))
 
 ::method test_failure_syntax_address_io
-  self~assertSyntaxError((98.971, "", 30), ("address 'invalid' '' with output using (.Array~new)", "::options trace off failure syntax"))
+  self~assertRuntimeError((98.971, "", 30), ("address 'invalid' '' with output using (.Array~new)", "::options trace off failure syntax"))
 
 
 -- OPTIONS LOSTDIGITS tests
@@ -267,31 +267,31 @@ return testResult
 ::method test_lostdigits_syntax_add
   -- 98.972:  Number ... has more digits than the current precision
   -- also test syntax error message inserts
-  self~assertSyntaxError((98.972, "1234567890"), ("return 1234567890 + 0", "::options lostdigits syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return 1234567890 + 0", "::options lostdigits syntax"))
 
 ::method test_lostdigits_syntax_plus
-  self~assertSyntaxError((98.972, "1234567890"), ("return +1234567890", "::options lostdigits syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return +1234567890", "::options lostdigits syntax"))
 
 ::method test_lostdigits_syntax_subtract
-  self~assertSyntaxError((98.972, "1234567890"), ("return 0 - 1234567890", "::options lostdigits syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return 0 - 1234567890", "::options lostdigits syntax"))
 
 ::method test_lostdigits_syntax_negate
-  self~assertSyntaxError((98.972, "1234567890"), ("return -1234567890", "::options lostdigits syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return -1234567890", "::options lostdigits syntax"))
 
 ::method test_lostdigits_syntax_multiply
-  self~assertSyntaxError((98.972, "1234567890"), ("return 1234567890 * 1", "::options lostdigits syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return 1234567890 * 1", "::options lostdigits syntax"))
 
 ::method test_lostdigits_syntax_divide
-  self~assertSyntaxError((98.972, "1234567890"), ("return 1 / 1234567890", "::options lostdigits syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return 1 / 1234567890", "::options lostdigits syntax"))
 
 ::method test_lostdigits_syntax_power
-  self~assertSyntaxError((98.972, "1234567890"), ("return 1234567890 ** 0", "::options lostdigits syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return 1234567890 ** 0", "::options lostdigits syntax"))
 
 ::method test_lostdigits_syntax_less_digits
-  self~assertSyntaxError((98.972, 1234), ("return 1234 * 0", "::options digits 3 lostdigits syntax"))
+  self~assertRuntimeError((98.972, 1234), ("return 1234 * 0", "::options digits 3 lostdigits syntax"))
 
 ::method test_lostdigits_syntax_more_digits
-  self~assertSyntaxError((98.972, "12345678901234567890"), ("return 12345678901234567890 * 0", "::options digits 19 lostdigits syntax"))
+  self~assertRuntimeError((98.972, "12345678901234567890"), ("return 12345678901234567890 * 0", "::options digits 19 lostdigits syntax"))
 
 
 -- OPTIONS NOSTRING tests
@@ -320,13 +320,13 @@ return testResult
 ::method test_nostring_syntax_class
   -- 98.973:  Object "..." does not have a string representation
   -- also test syntax error message inserts
-  self~assertSyntaxError((98.973, .Array), ("return '' || .Array", "::options nostring syntax"))
+  self~assertRuntimeError((98.973, .Array), ("return '' || .Array", "::options nostring syntax"))
 
 ::method test_nostring_syntax_nil
   -- that's a bit of a surprise for an enabled NOSTRING SYNTAX:
   -- the expression '' || .Array puts .Array into additional, but
   -- but datatype(.nil) puts the string "The NIL object" (not .nil) into additional
-  self~assertSyntaxError((98.973, "The NIL object"), ("return datatype(.nil)", "::options nostring syntax"))
+  self~assertRuntimeError((98.973, "The NIL object"), ("return datatype(.nil)", "::options nostring syntax"))
 
 
 -- OPTIONS NOTREADY tests
@@ -356,10 +356,10 @@ return testResult
 ::method test_notready_syntax_bif
   -- 98.974:  Stream "..." is not ready
   -- also test syntax error message inserts
-  self~assertSyntaxError((98.974, "/"), ("return charin('/')", "::options notready syntax"))
+  self~assertRuntimeError((98.974, "/"), ("return charin('/')", "::options notready syntax"))
 
 ::method test_notready_syntax_method
-  self~assertSyntaxError((98.974, "/"), ("return .Stream~new('/')~charIn", "::options notready syntax"))
+  self~assertRuntimeError((98.974, "/"), ("return .Stream~new('/')~charIn", "::options notready syntax"))
 
 
 -- OPTIONS ALL tests
@@ -426,38 +426,38 @@ return testResult
 ::method test_all_syntax_error
   -- 98.970:  External command "..." ended with return code ...
   -- also test syntax error message inserts
-  self~assertSyntaxError((98.970, "exit 3", 3), ("'exit 3'", "::options all syntax"))
+  self~assertRuntimeError((98.970, "exit 3", 3), ("'exit 3'", "::options all syntax"))
 
 ::method test_all_syntax_failure
   -- 98.971:  External command "..." failed with return code ...
-  self~assertSyntaxError((98.971, "command", 30), ("address 'non-existing' 'command'", "::options all syntax trace off"))
+  self~assertRuntimeError((98.971, "command", 30), ("address 'non-existing' 'command'", "::options all syntax trace off"))
 
 ::method test_all_syntax_lostdigits
   -- 98.972:  Number ... has more digits than the current precision
-  self~assertSyntaxError((98.972, "1234567890"), ("return 1234567890 / 1234567890", "::options all syntax"))
+  self~assertRuntimeError((98.972, "1234567890"), ("return 1234567890 / 1234567890", "::options all syntax"))
 
 ::method test_all_syntax_nostring
   -- 98.973:  Object "..." does not have a string representation
-  self~assertSyntaxError((98.973, .Array), ("return '' || .Array", "::options all syntax"))
+  self~assertRuntimeError((98.973, .Array), ("return '' || .Array", "::options all syntax"))
 
 ::method test_all_syntax_notready
   -- 98.974:  Stream "..." is not ready
-  self~assertSyntaxError((98.974, "/"), ("return chars('/')", "::options all syntax"))
+  self~assertRuntimeError((98.974, "/"), ("return chars('/')", "::options all syntax"))
 
 ::method test_all_syntax_novalue
   -- 98.986:  Reference to unassigned variable "...".
-  self~assertSyntaxError((98.986, "NOVALUE"), ("return novalue", "::options all syntax"))
+  self~assertRuntimeError((98.986, "NOVALUE"), ("return novalue", "::options all syntax"))
 
 
 -- OPTIONS NOVALUE tests
 
 ::method test_novalue_syntax_simple
-  self~assertSyntaxError(98.986, ("return abc", "::options novalue syntax"))
+  self~assertRuntimeError(98.986, ("return abc", "::options novalue syntax"))
   -- NOVALUE ERROR is deprecated, but still supported
-  self~assertSyntaxError(98.986, ("return abc", "::options novalue error"))
+  self~assertRuntimeError(98.986, ("return abc", "::options novalue error"))
 
 ::method test_novalue_syntax_compound
-  self~assertSyntaxError(98.986, ("return abc.1.2", "::options novalue syntax"))
+  self~assertRuntimeError(98.986, ("return abc.1.2", "::options novalue syntax"))
 
 ::method test_novalue_syntax_stem
   -- stems never raise novalue

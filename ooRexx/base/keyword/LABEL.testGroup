@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2024 Rexx Language Association. All rights reserved.         */
+/* Copyright (c) 2024-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -52,13 +52,13 @@ else
 -- a label is not allowed preceding EXPOSE
 ::method test_label_expose
   -- EXPOSE must be the first instruction executed after a method invocation
-  self~assertSyntaxError(99.907, ".Method~new('m', 'lbl: expose')")
+  self~assertRuntimeError(99.907, ".Method~new('m', 'lbl: expose')")
 
 
 -- a label is not allowed in an INTERPRET
 ::method test_label_interpret
   -- INTERPRET data must not contain labels; found "LBL"
-  self~assertSyntaxError(47.1, "interpret 'lbl:'")
+  self~assertRuntimeError(47.1, "interpret 'lbl:'")
 
 
 -- a label is not allowed inside a DO/LOOP block
