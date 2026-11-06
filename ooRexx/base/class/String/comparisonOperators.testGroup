@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -46,6 +46,7 @@
 return testResult
 
 ::requires 'ooTest.frm' -- load the ooRexxUnit classes
+::requires 'FileUtils.cls' -- for issueCmd
 
 ::class "comparisonOperators.testGroup" subclass ooTestCase public
 
@@ -365,6 +366,35 @@ return testResult
     self~assertFalse(op1 >> op2)
     self~assertFalse(op1 >>= op2)
     self~assertFalse(op1 \<< op2)
+  end
+
+
+-- the strict comparison operators sent with no argument to a string or to a
+-- number with a decimal part or an exponent segfaulted; they must raise 93.903,
+-- as the other comparison operators do.  They run in a child process, so that
+-- a crash cannot take the test suite with it.
+::method test_compare_no_argument
+  ops = "= \= <> >< > < >= <= \> \< == \== << <<= >> >>= \<< \>>"
+  source = .array~of( -
+    "ops = '"ops"'", -
+    "do r over .array~of('abc', 1/4, 12 + 0, '1e3')", -
+    "  do op over ops~makeArray(' ')", -
+    "    say test(r, op)", -
+    "  end", -
+    "end", -
+    "exit", -
+    "test: procedure", -
+    "  use arg r, op", -
+    "  signal on syntax", -
+    "  x = r~send(op)", -
+    "  return r op 'no error'", -
+    "syntax: return r op condition('o')~code")
+  program = .TemporaryTestFile~new(self, "compare_no_argument.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame(4 * ops~words, output~items, "rexx ended with rc" theRC "after" output~items "lines")
+  do line over output
+    self~assertSame("93.903", line~word(3), line)
   end
 
 
