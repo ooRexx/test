@@ -259,12 +259,30 @@ test_01:
   self~assertSyntaxError(31.2, "use strict arg 0")
 
 ::method test_no_equal
-  -- Extra token ("==") found in USE ARG variable reference; "," or end of instruction expected
-  self~assertSyntaxError(46.902, "use arg a == 2")
+  -- Extra token ("==") found in USE ARG name; ",", "=" or end of instruction expected
+  self~assertSyntaxError(46.903, "use arg a == 2")
 
 ::method test_strict_no_equal
-  -- Extra token ("==") found in USE ARG variable reference; "," or end of instruction expected
-  self~assertSyntaxError(46.902, "use strict arg a == 2")
+  -- Extra token ("==") found in USE ARG name; ",", "=" or end of instruction expected
+  self~assertSyntaxError(46.903, "use strict arg a == 2")
+
+::method test_extra_token
+  -- Extra token ("B") found in USE ARG name; ",", "=" or end of instruction expected
+  self~assertSyntaxError(46.903, "use arg a b")
+
+::method test_strict_extra_token
+  -- Extra token ("B") found in USE ARG name; ",", "=" or end of instruction expected
+  self~assertSyntaxError(46.903, "use strict arg a b")
+
+::method test_reference_extra_token
+  -- a reference takes no default: "=" is not offered
+  -- Extra token ("B") found in USE ARG variable reference; "," or end of instruction expected
+  self~assertSyntaxError(46.902, "use arg >a b")
+
+::method test_strict_reference_extra_token
+  -- a reference takes no default: "=" is not offered
+  -- Extra token ("B") found in USE ARG variable reference; "," or end of instruction expected
+  self~assertSyntaxError(46.902, "use strict arg <a b")
 
 ::method test_default_only
   -- Incorrect expression detected at "="
