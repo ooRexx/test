@@ -96,6 +96,16 @@ return testResult
 ::method test_bad_requires_option
   self~assertSyntaxError(25.904, ("return RxCalcSqrt(4)", "::requires 'notthere.cls' foo"))
 
+-- bug #2048: duplicate and conflicting LIBRARY and NAMESPACE
+::method test_requires_library_twice
+  self~assertSyntaxError(25.936, ("return 0", "::requires 'rxmath' library library"))
+
+::method test_requires_namespace_twice
+  self~assertSyntaxError(25.936, ("return 0", "::requires 'notthere.cls' namespace a namespace b"))
+
+::method test_requires_library_namespace
+  self~assertSyntaxError(25.937, ("return 0", "::requires 'rxmath' library namespace a"))
+
 ::method test_missing_namespace_name
   self~assertSyntaxError(20.920, ("return RxCalcSqrt(4)", "::requires 'notthere.cls' namespace"))
 

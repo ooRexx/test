@@ -226,7 +226,7 @@ return testResult
  *  parsed.
  */
 ::method test_dup_abstract
-  self~assertSyntaxError(25.925, -
+  self~assertSyntaxError(25.936, -
      ("return 0", -
      "::class 'TestClass'", -
      "::attribute foo abstract abstract"))
@@ -430,13 +430,13 @@ return testResult
      "::attribute foo external 'library rxsock whatever junk'"))
 
 ::method test_external_13
-  self~assertSyntaxError(25.925, -
+  self~assertSyntaxError(25.937, -
      ("return 0", -
      "::class 'TestClass'", -
      "::attribute foo abstract external 'library rxsock whatever'"))
 
 ::method test_external_14
-  self~assertSyntaxError(25.925, -
+  self~assertSyntaxError(25.937, -
      ("return 0", -
      "::class 'TestClass'", -
      "::attribute foo external 'library rxsock whatever' abstract"))
@@ -464,55 +464,55 @@ return testResult
   self~assertSyntaxError(25.925, "::attribute 'foo' 'PUBLIC'")
 
 ::method testPublicTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' Public public")
+  self~assertSyntaxError(25.936, "::attribute 'foo' Public public")
 
 ::method testPackageTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' Package package")
+  self~assertSyntaxError(25.936, "::attribute 'foo' Package package")
 
 ::method testPrivateTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' private PRIVATE")
+  self~assertSyntaxError(25.936, "::attribute 'foo' private PRIVATE")
 
 ::method testPublicPrivate
-  self~assertSyntaxError(25.925, "::attribute 'foo' public PRIVATE")
+  self~assertSyntaxError(25.937, "::attribute 'foo' public PRIVATE")
 
 ::method testPublicPackage
-  self~assertSyntaxError(25.925, "::attribute 'foo' public PACKAGE")
+  self~assertSyntaxError(25.937, "::attribute 'foo' public PACKAGE")
 
 ::method testPackagePublic
-  self~assertSyntaxError(25.925, "::attribute 'foo' PACKAGE public")
+  self~assertSyntaxError(25.937, "::attribute 'foo' PACKAGE public")
 
 ::method testPackagePrivate
-  self~assertSyntaxError(25.925, "::attribute 'foo' PACKAGE private")
+  self~assertSyntaxError(25.937, "::attribute 'foo' PACKAGE private")
 
 ::method testPrivatePublic
-  self~assertSyntaxError(25.925, "::attribute 'foo' private public")
+  self~assertSyntaxError(25.937, "::attribute 'foo' private public")
 
 ::method testPrivatePackage
-  self~assertSyntaxError(25.925, "::attribute 'foo' private package")
+  self~assertSyntaxError(25.937, "::attribute 'foo' private package")
 
 ::method testGuardedTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' guarded GUARDED")
+  self~assertSyntaxError(25.936, "::attribute 'foo' guarded GUARDED")
 
 ::method testUnguardedTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' UnGuarded unguarded")
+  self~assertSyntaxError(25.936, "::attribute 'foo' UnGuarded unguarded")
 
 ::method testGuardedUnguarded
-  self~assertSyntaxError(25.925, "::attribute 'foo' guarded unguarded")
+  self~assertSyntaxError(25.937, "::attribute 'foo' guarded unguarded")
 
 ::method testProtectedTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' Protected protected")
+  self~assertSyntaxError(25.936, "::attribute 'foo' Protected protected")
 
 ::method testUnprotectedTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' unprotected UNPROTECTED")
+  self~assertSyntaxError(25.936, "::attribute 'foo' unprotected UNPROTECTED")
 
 ::method testProtectedUnprotected
-  self~assertSyntaxError(25.925, "::attribute 'foo' public PRIVATE")
+  self~assertSyntaxError(25.937, "::attribute 'foo' public PRIVATE")
 
 ::method testClassTwice
-  self~assertSyntaxError(25.925, ("::class test", "::attribute 'foo' Class Class"))
+  self~assertSyntaxError(25.936, ("::class test", "::attribute 'foo' Class Class"))
 
 ::method testAbstractTwice
-  self~assertSyntaxError(25.925, "::attribute 'foo' abstract abstract")
+  self~assertSyntaxError(25.936, "::attribute 'foo' abstract abstract")
 
 ::method testBadOption
   self~assertSyntaxError(25.925, "::attribute 'foo' yadayada")
@@ -762,19 +762,19 @@ return testResult
   self~assertSyntaxError(20.926, "::attribute test delegate 'target'")
 
 ::method test_delegate_twice
-  self~assertSyntaxError(25.925, "::attribute test delegate target delegate another")
+  self~assertSyntaxError(25.936, "::attribute test delegate target delegate another")
 
 ::method test_delegate_abstract
-  self~assertSyntaxError(25.925, "::attribute test delegate target abstract")
+  self~assertSyntaxError(25.937, "::attribute test delegate target abstract")
 
 ::method test_abstract_delegate
-  self~assertSyntaxError(25.925, "::attribute test abstract delegate target")
+  self~assertSyntaxError(25.937, "::attribute test abstract delegate target")
 
 ::method test_delegate_external
-  self~assertSyntaxError(25.925, "::attribute test delegate target external 'LIBRARY REXX file_case_sensitive'")
+  self~assertSyntaxError(25.937, "::attribute test delegate target external 'LIBRARY REXX file_case_sensitive'")
 
 ::method test_external_delegate
-  self~assertSyntaxError(25.925, "::attribute test delegate target external 'LIBRARY REXX file_case_sensitive'")
+  self~assertSyntaxError(25.937, "::attribute test delegate target external 'LIBRARY REXX file_case_sensitive'")
 
 ::method test_delegate_set_no_body
   self~assertSyntaxError(99.947, ("::attribute test delegate target set", "return 123"))

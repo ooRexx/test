@@ -163,10 +163,10 @@ return testResult
   self~assertSyntaxError(98.987, "::class test subclass rexxxxxx:nothere")
 
 ::method test_subclass_twice
-  self~assertSyntaxError(25.901, "::class test subclass object subclass array")
+  self~assertSyntaxError(25.936, "::class test subclass object subclass array")
 
 ::method test_subclass_mixinclass
-  self~assertSyntaxError(25.901, "::class test subclass object mixinclass array")
+  self~assertSyntaxError(25.937, "::class test subclass object mixinclass array")
 
 ::method test_recursive_inheritance1
   self~assertSyntaxError(98.911, ("::class test1 subclass test2", "::class test2 subclass test1"))
@@ -284,10 +284,10 @@ return testResult
   self~assertSyntaxError(98.987, "::class test mixinclass rexxxxxx:nothere")
 
 ::method test_mixinclass_twice
-  self~assertSyntaxError(25.901, "::class test mixinclass object mixinclass array")
+  self~assertSyntaxError(25.936, "::class test mixinclass object mixinclass array")
 
 ::method test_mixinclass_subclass
-  self~assertSyntaxError(25.901, "::class test mixinclass object subclass array")
+  self~assertSyntaxError(25.937, "::class test mixinclass object subclass array")
 
 ::method test_metaclass
 
@@ -346,7 +346,7 @@ return testResult
   self~assertSyntaxError(98.987, "::class test metaclass rexxxxxx:nothere")
 
 ::method test_metaclass_twice
-  self~assertSyntaxError(25.901, "::class test metaclass object metaclass array")
+  self~assertSyntaxError(25.936, "::class test metaclass object metaclass array")
 
 ::method test_nonmetaclass
   self~assertSyntaxError(99.927, "::class test metaclass object")
@@ -479,16 +479,16 @@ return testResult
 -- we're only going to test basic syntax issues here.
 
 ::method test_public_twice
-  self~assertSyntaxError(25.901, "::class test public subclass object public")
+  self~assertSyntaxError(25.936, "::class test public subclass object public")
 
 ::method test_private_twice
-  self~assertSyntaxError(25.901, "::class test metaclass class private subclass object private")
+  self~assertSyntaxError(25.936, "::class test metaclass class private subclass object private")
 
 ::method test_private_public
-  self~assertSyntaxError(25.901, "::class test private mixinclass object public metaclass class")
+  self~assertSyntaxError(25.937, "::class test private mixinclass object public metaclass class")
 
 ::method test_public_private
-  self~assertSyntaxError(25.901, "::class test public private")
+  self~assertSyntaxError(25.937, "::class test public private")
 
 ::method test_direct_abstract_subclass
   self~assertRuntimeError(98.989, ("x = .test~new", "::class test abstract"))
@@ -518,7 +518,7 @@ return testResult
   self~assertSyntaxError(98.990, ("x = .test~new", "::class test abstract subclass class"))
 
 ::method test_abstract_twice
-  self~assertSyntaxError(25.901, ("x = .test~new", "::class test abstract subclass object abstract"))
+  self~assertSyntaxError(25.936, ("x = .test~new", "::class test abstract subclass object abstract"))
 
 
 ::options all syntax

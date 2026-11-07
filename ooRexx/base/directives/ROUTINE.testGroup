@@ -67,13 +67,32 @@ return testResult
   self~assertSyntaxError(25.903, ("/**/", "::routine 'foo' 'PUBLIC'"))
 
 ::method testPublicTwice
-  self~assertSyntaxError(25.903, ("/**/", "::routine 'foo' Public public"))
+  self~assertSyntaxError(25.936, ("/**/", "::routine 'foo' Public public"))
 
 ::method testPrivateTwice
-  self~assertSyntaxError(25.903, ("/**/", "::routine 'foo' private PRIVATE"))
+  self~assertSyntaxError(25.936, ("/**/", "::routine 'foo' private PRIVATE"))
 
 ::method testPublicPrivate
-  self~assertSyntaxError(25.903, ("/**/", "::routine 'foo' public PRIVATE"))
+  self~assertSyntaxError(25.937, ("/**/", "::routine 'foo' public PRIVATE"))
+
+-- bug #2048: a duplicate EXTERNAL said "Unknown keyword on ::CLASS directive"
+::method testExternalTwice
+  self~assertSyntaxError(25.936, ("/**/", "::routine 'foo' external 'LIBRARY rxmath RxCalcSqrt' external 'LIBRARY rxmath RxCalcSqrt'"))
+
+-- bug #2048: the texts of the duplicate and conflict messages
+::method testDuplicateMessage
+  self~assertSame('Duplicate keyword on ::ROUTINE directive; found "PUBLIC".', self~syntaxMessage("::routine 'foo' public public"))
+
+::method testConflictMessage
+  self~assertSame('Keyword "PRIVATE" on ::ROUTINE directive conflicts with "PUBLIC".', self~syntaxMessage("::routine 'foo' public private"))
+
+::method syntaxMessage private
+  use arg directive
+  signal on syntax
+  .routine~new("test", ("/**/", directive))
+  return ""
+syntax:
+  return condition('o')~message
 
 -- some tests of external routines.  NOTE:  tests of registered
 -- external routines need to be done in the API tests so that we have

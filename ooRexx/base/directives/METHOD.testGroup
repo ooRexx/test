@@ -71,58 +71,58 @@ return testResult
   self~assertSyntaxError(25.902, "::method 'foo' 'PUBLIC'")
 
 ::method testPublicTwice
-  self~assertSyntaxError(25.902, "::method 'foo' Public public")
+  self~assertSyntaxError(25.936, "::method 'foo' Public public")
 
 ::method testPackageTwice
-  self~assertSyntaxError(25.902, "::method 'foo' Package package")
+  self~assertSyntaxError(25.936, "::method 'foo' Package package")
 
 ::method testPrivateTwice
-  self~assertSyntaxError(25.902, "::method 'foo' private PRIVATE")
+  self~assertSyntaxError(25.936, "::method 'foo' private PRIVATE")
 
 ::method testPublicPrivate
-  self~assertSyntaxError(25.902, "::method 'foo' public PRIVATE")
+  self~assertSyntaxError(25.937, "::method 'foo' public PRIVATE")
 
 ::method testPublicPackage
-  self~assertSyntaxError(25.902, "::method 'foo' public PACKAGE")
+  self~assertSyntaxError(25.937, "::method 'foo' public PACKAGE")
 
 ::method testPackagePublic
-  self~assertSyntaxError(25.902, "::method 'foo' PACKAGE public")
+  self~assertSyntaxError(25.937, "::method 'foo' PACKAGE public")
 
 ::method testPackagePrivate
-  self~assertSyntaxError(25.902, "::method 'foo' PACKAGE private")
+  self~assertSyntaxError(25.937, "::method 'foo' PACKAGE private")
 
 ::method testPrivatePublic
-  self~assertSyntaxError(25.902, "::method 'foo' private public")
+  self~assertSyntaxError(25.937, "::method 'foo' private public")
 
 ::method testPrivatePackage
-  self~assertSyntaxError(25.902, "::method 'foo' private package")
+  self~assertSyntaxError(25.937, "::method 'foo' private package")
 
 ::method testGuardedTwice
-  self~assertSyntaxError(25.902, "::method 'foo' guarded GUARDED")
+  self~assertSyntaxError(25.936, "::method 'foo' guarded GUARDED")
 
 ::method testUnguardedTwice
-  self~assertSyntaxError(25.902, "::method 'foo' UnGuarded unguarded")
+  self~assertSyntaxError(25.936, "::method 'foo' UnGuarded unguarded")
 
 ::method testGuardedUnguarded
-  self~assertSyntaxError(25.902, "::method 'foo' guarded unguarded")
+  self~assertSyntaxError(25.937, "::method 'foo' guarded unguarded")
 
 ::method testProtectedTwice
-  self~assertSyntaxError(25.902, "::method 'foo' Protected protected")
+  self~assertSyntaxError(25.936, "::method 'foo' Protected protected")
 
 ::method testUnprotectedTwice
-  self~assertSyntaxError(25.902, "::method 'foo' unprotected UNPROTECTED")
+  self~assertSyntaxError(25.936, "::method 'foo' unprotected UNPROTECTED")
 
 ::method testProtectedUnprotected
-  self~assertSyntaxError(25.902, "::method 'foo' public PRIVATE")
+  self~assertSyntaxError(25.937, "::method 'foo' public PRIVATE")
 
 ::method testClassTwice
-  self~assertSyntaxError(25.902, ("::class test", "::method 'foo' Class Class"))
+  self~assertSyntaxError(25.936, ("::class test", "::method 'foo' Class Class"))
 
 ::method testAttributeTwice
-  self~assertSyntaxError(25.902, "::method 'foo' attribute attribute")
+  self~assertSyntaxError(25.936, "::method 'foo' attribute attribute")
 
 ::method testAbstractTwice
-  self~assertSyntaxError(25.902, "::method 'foo' attribute attribute")
+  self~assertSyntaxError(25.936, "::method 'foo' attribute attribute")
 
 ::method testBadOption
   self~assertSyntaxError(25.902, "::method 'foo' yadayada")
@@ -138,13 +138,13 @@ return testResult
   self~assertSyntaxError(99.917, "::method foo external ''")
 
 ::method testExternalTwice
-  self~assertSyntaxError(25.902, "::METHOD isCaseSensitive EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx' EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx'")
+  self~assertSyntaxError(25.936, "::METHOD isCaseSensitive EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx' EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx'")
 
 ::method testAbstractExternal
-  self~assertSyntaxError(25.902, "::METHOD isCaseSensitive Abstract EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx'")
+  self~assertSyntaxError(25.937, "::METHOD isCaseSensitive Abstract EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx'")
 
 ::method testExternalAbstract
-  self~assertSyntaxError(25.902, "::METHOD isCaseSensitive EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx' abstract")
+  self~assertSyntaxError(25.937, "::METHOD isCaseSensitive EXTERNAL 'LIBRARY REXX file_case_sensitivexxxxx' abstract")
 
 -- some tests of external routines.  NOTE:  tests of registered
 -- external routines need to be done in the API tests so that we have
@@ -598,16 +598,16 @@ return testResult
   self~assertSyntaxError(20.926, "::method test delegate 'target'")
 
 ::method test_delegate_twice
-  self~assertSyntaxError(25.902, "::method test delegate target delegate another")
+  self~assertSyntaxError(25.936, "::method test delegate target delegate another")
 
 ::method test_delegate_abstract
-  self~assertSyntaxError(25.902, "::method test delegate target abstract")
+  self~assertSyntaxError(25.937, "::method test delegate target abstract")
 
 ::method test_abstract_delegate
-  self~assertSyntaxError(25.902, "::method test abstract delegate target")
+  self~assertSyntaxError(25.937, "::method test abstract delegate target")
 
 ::method test_delegate_external
-  self~assertSyntaxError(25.902, "::method test delegate target external 'LIBRARY REXX file_case_sensitive'")
+  self~assertSyntaxError(25.937, "::method test delegate target external 'LIBRARY REXX file_case_sensitive'")
 
 ::method test_delegate_no_body
   self~assertSyntaxError(99.946, ("::method test delegate target", "return 123"))
