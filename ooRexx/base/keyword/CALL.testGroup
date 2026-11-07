@@ -238,6 +238,27 @@ return testResult
   syntax:
   self~assertTrue(n >= 5000, "maximum recursion depth expected to be at least 5000, found" n)
 
+-- [bugs:#2106]: on Linux the stack base and size are now kept per thread;
+-- deep recursion must still end in a 11.1 at a depth of at least 5000 on
+-- the main thread, on a thread started by ~start, and on the thread that
+-- carries on after REPLY
+::method test_stacksize_main_thread
+  r = .StackDepth~new~depth
+  self~assertSame("11.1", r[2])
+  self~assertTrue(r[1] >= 5000, "maximum recursion depth expected to be at least 5000, found" r[1])
+
+::method test_stacksize_start_thread
+  r = .StackDepth~new~start("depth")~result
+  self~assertSame("11.1", r[2])
+  self~assertTrue(r[1] >= 5000, "maximum recursion depth expected to be at least 5000, found" r[1])
+
+::method test_stacksize_reply_thread
+  s = .StackDepth~new
+  s~depthAfterReply
+  r = s~waitResult
+  self~assertSame("11.1", r[2])
+  self~assertTrue(r[1] >= 5000, "maximum recursion depth expected to be at least 5000, found" r[1])
+
 
 ::method "test_1"
    -- Create our external functions. There are 3 of them.
@@ -1063,3 +1084,38 @@ self~assertSame("ext", result)
 
 called.rex~delete
 my.dir~delete
+
+
+-- [bugs:#2106] helper: recurses until the control stack is full and
+-- returns the depth reached and the error code
+::class StackDepth
+::method init
+  expose done n
+  done = .false
+  n = 0
+
+::method depth
+  expose n
+  signal on syntax
+  self~recurse
+  return .array~of(n, "no error")
+
+  syntax:
+  return .array~of(n, condition("o")~code)
+
+::method recurse private
+  expose n
+  f:
+    n += 1
+    call f
+
+::method depthAfterReply
+  expose done r
+  reply
+  r = self~depth
+  done = .true
+
+::method waitResult
+  expose done r
+  guard on when done
+  return r
