@@ -1,0 +1,168 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+parse source . . s
+
+group = .TestGroup~new(s)
+group~add(.SETLOCAL.testGroup)
+if group~isAutomatedTest then
+  return group
+else
+  return group~suite~execute~~print
+
+
+::requires 'ooTest.frm'
+::requires 'FileUtils.cls' -- for issueCmd
+
+-- SETLOCAL and ENDLOCAL change the environment and the current directory of
+-- the process, and their bugs crashed it, so every test runs its program in a
+-- child process
+
+::class SETLOCAL.testGroup subclass ooTestCase public
+
+::method init
+  expose unix
+  forward class (super) continue
+  unix = \.RexxInfo~platform~caselessStartsWith("Windows")
+
+-- runs the program in source (an array of lines) in a child process and
+-- answers its output, after checking that it ended normally
+::method run private
+  use strict arg name, source
+  program = .TemporaryTestFile~new(self, "SETLOCAL_"name".tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame(0, theRC, "rexx ended with rc" theRC "after" output~items "lines")
+  return output~makeString("line", " ")
+
+-- ENDLOCAL with no SETLOCAL fails
+::method test_endlocal_no_setlocal
+  self~assertSame("0 0", self~run("no_setlocal", .array~of("say endlocal() endlocal()")))
+
+-- an ENDLOCAL after all the SETLOCALs have been undone failed with SIGSEGV
+::method test_extra_endlocal
+  expose unix
+  output = self~run("extra_endlocal", .array~of("say setlocal() endlocal() endlocal()"))
+  if unix then
+    self~assertSame("1 1 0", output)
+  else
+    self~assertSame("0 0 0", output)
+
+-- the second restore of a process failed with SIGABRT or SIGSEGV
+::method test_two_restores
+  expose unix
+  output = self~run("two_restores", .array~of( -
+    "say setlocal() endlocal()", -
+    "say setlocal() endlocal()", -
+    "do 100; call setlocal; call endlocal; end", -
+    "say setlocal() setlocal() endlocal() endlocal() endlocal()"))
+  if unix then
+    self~assertSame("1 1 1 1 1 1 1 1 0", output)
+  else
+    self~assertSame("0 0 0 0 0 0 0 0 0", output)
+
+-- ENDLOCAL restores the variables and the directory of the last SETLOCAL
+::method test_restore_values_and_directory
+  expose unix
+  if \unix then return
+  output = self~run("values", .array~of( -
+    "call value 'SETLOCAL_TEST', 'original', 'ENVIRONMENT'", -
+    "start = directory()", -
+    "call setlocal", -
+    "call value 'SETLOCAL_TEST', 'one', 'ENVIRONMENT'", -
+    "call directory '/'", -
+    "one = directory()", -
+    "call setlocal", -
+    "call value 'SETLOCAL_TEST', 'two', 'ENVIRONMENT'", -
+    "call directory start", -
+    "call endlocal", -
+    "say value('SETLOCAL_TEST', , 'ENVIRONMENT') (directory() == one)", -
+    "call endlocal", -
+    "say value('SETLOCAL_TEST', , 'ENVIRONMENT') (directory() == start)"))
+  self~assertSame("one 1 original 1", output)
+
+-- the restored environment pointed into a Rexx object, and the entries it
+-- replaced were freed even when they belonged to setenv(); check that it is
+-- still right after the heap has been churned and the values set again
+::method test_restored_values_survive
+  expose unix
+  if \unix then return
+  output = self~run("survive", .array~of( -
+    "call setlocal; call endlocal", -
+    "call value 'SETLOCAL_TEST', 'first', 'ENVIRONMENT'", -
+    "call setlocal", -
+    "call value 'SETLOCAL_TEST', 'second', 'ENVIRONMENT'", -
+    "call endlocal", -
+    "call value 'SETLOCAL_TEST', 'second', 'ENVIRONMENT'", -
+    "call setlocal", -
+    "call value 'SETLOCAL_TEST', 'third', 'ENVIRONMENT'", -
+    "call endlocal", -
+    "do i = 1 to 50000; x = .array~new(10)~fill(i)~makeString; end", -
+    "say value('SETLOCAL_TEST', , 'ENVIRONMENT')"))
+  self~assertSame("second", output)
+
+-- a SETLOCAL with no ENDLOCAL is undone when the routine returns
+::method test_restore_on_return
+  expose unix
+  if \unix then return
+  output = self~run("on_return", .array~of( -
+    "call value 'SETLOCAL_TEST', 'original', 'ENVIRONMENT'", -
+    "r = .routine~new('r', 'call setlocal; call setlocal;' -", -
+    "  'call value ''SETLOCAL_TEST'', ''changed'', ''ENVIRONMENT'';' -", -
+    "  'return value(''SETLOCAL_TEST'', , ''ENVIRONMENT'')')", -
+    "say r~call value('SETLOCAL_TEST', , 'ENVIRONMENT')", -
+    "say r~call value('SETLOCAL_TEST', , 'ENVIRONMENT')"))
+  self~assertSame("changed original changed original", output)
+
+-- ENDLOCAL removes the variables created after the SETLOCAL, and brings back
+-- the ones dropped
+::method test_restore_removes_new_variables
+  expose unix
+  if \unix then return
+  output = self~run("new_variables", .array~of( -
+    "call value 'SETLOCAL_TEST', 'original', 'ENVIRONMENT'", -
+    "call setlocal", -
+    "call value 'SETLOCAL_TEST_1', 'one', 'ENVIRONMENT'", -
+    "call setlocal", -
+    "call value 'SETLOCAL_TEST_2', 'two', 'ENVIRONMENT'", -
+    "call value 'SETLOCAL_TEST', , 'ENVIRONMENT'", -
+    "call endlocal", -
+    "say value('SETLOCAL_TEST_1', , 'ENVIRONMENT')", -
+    "say '['value('SETLOCAL_TEST_2', , 'ENVIRONMENT')']'", -
+    "say value('SETLOCAL_TEST', , 'ENVIRONMENT')", -
+    "call endlocal", -
+    "say '['value('SETLOCAL_TEST_1', , 'ENVIRONMENT')']'"))
+  self~assertSame("one [] original []", output)
