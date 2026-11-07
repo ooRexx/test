@@ -320,9 +320,9 @@ else
   self~assertEquals(80, port, "http port assumed to be 80, not" port);
 
   name = SysGetservbyname("http", "tcp", "name")
-  self~assertEquals(80, port, "http name assumed to be 'http', not" name);
+  self~assertEquals("http", name, "http name assumed to be 'http', not" name);
   name = SysGetservbyname("www", "tcp", "n")
-  self~assertEquals(80, port, "www name assumed to be 'http', not" name);
+  self~assertEquals("http", name, "www name assumed to be 'http', not" name);
 
 ::method test_SysGetservbyport
   if .ooRexxUnit.OSName == "EMSCRIPTEN" then return  -- no services database
@@ -332,7 +332,7 @@ else
   self~assertEquals(80, port, "port 80 assumed to be 80, not" port);
 
   name = SysGetservbyport(80, "tcp", "name")
-  self~assertEquals(80, port, "port 80 assumed to be 'http', not" name);
+  self~assertEquals("http", name, "port 80 assumed to be 'http', not" name);
 
 
 -- our Rexx build allows for SysCrypt() to be optional (depending on the
