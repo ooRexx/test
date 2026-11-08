@@ -37,6 +37,8 @@
 parse source . . s
 
 group = .TestGroup~new(s)
+-- macOS has no sem_xxx functions, so RexxUtil has no Sys*MutexSem functions there
+group~restrictOS(group~knownOSes~difference(.set~of("DARWIN", "MACOSX")))
 group~add(.SysMutexSem.testGroup)
 if group~isAutomatedTest then
   return group
