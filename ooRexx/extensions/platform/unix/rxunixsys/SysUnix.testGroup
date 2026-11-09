@@ -314,25 +314,28 @@ else
 
 ::method test_SysGetservbyname
   if .ooRexxUnit.OSName == "EMSCRIPTEN" then return  -- no services database
-  -- we assume the following line exists in /etc/services
-  -- http            80/tcp          www
+  -- port 80/tcp is "http" with alias "www" in some services databases
+  -- (Debian's netbase), "www" with alias "http" in others (OpenBSD), and two
+  -- separate entries in others (Arch's iana-etc, from the IANA registry), so
+  -- its name may be either
   port = SysGetservbyname("http", "tcp", "port")
   self~assertEquals(80, port, "http port assumed to be 80, not" port);
+  port = SysGetservbyname("www", "tcp", "p")
+  self~assertEquals(80, port, "www port assumed to be 80, not" port);
 
   name = SysGetservbyname("http", "tcp", "name")
-  self~assertEquals("http", name, "http name assumed to be 'http', not" name);
+  self~assertTrue("http www"~wordPos(name) > 0, "http name assumed to be 'http' or 'www', not" name);
   name = SysGetservbyname("www", "tcp", "n")
-  self~assertEquals("http", name, "www name assumed to be 'http', not" name);
+  self~assertTrue("http www"~wordPos(name) > 0, "www name assumed to be 'http' or 'www', not" name);
 
 ::method test_SysGetservbyport
   if .ooRexxUnit.OSName == "EMSCRIPTEN" then return  -- no services database
-  -- we assume the following line exists in /etc/services
-  -- http            80/tcp          www
+  -- port 80/tcp may be named "http" or "www" (see test_SysGetservbyname)
   port = SysGetservbyport(80, "tcp", "port")
   self~assertEquals(80, port, "port 80 assumed to be 80, not" port);
 
   name = SysGetservbyport(80, "tcp", "name")
-  self~assertEquals("http", name, "port 80 assumed to be 'http', not" name);
+  self~assertTrue("http www"~wordPos(name) > 0, "port 80 assumed to be 'http' or 'www', not" name);
 
 
 -- our Rexx build allows for SysCrypt() to be optional (depending on the
