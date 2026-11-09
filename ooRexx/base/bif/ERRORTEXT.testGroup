@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2022 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -180,5 +180,56 @@ return testResult
     test101syntax:         -- syntax error # 40.12
        return condition("o")~code=40.12
 
+
+-- an error code nn.nnn gives the secondary message, with its substitution
+-- markers as they are, in the order they have in the text; the minor
+-- number is read as written: "3.1" and "3.001" are 3.001, "40.10" is 40.010
+::method test_ERRORTEXT_subcode
+    self~assertSame('Program interrupted with &1 condition.', ERRORTEXT(4.1))
+    self~assertSame('Failure during initialization: File "&1" is unreadable.', ERRORTEXT('3.1'))
+    self~assertSame('Failure during initialization: File "&1" is unreadable.', ERRORTEXT('3.001'))
+    self~assertSame('Failure during initialization: File "&1" is unreadable.', ERRORTEXT(' 3.01 '))
+    self~assertSame('Unable to convert object "&1" to a string value.', ERRORTEXT('98.914'))
+    self~assertSame('Argument &1 is an invalid pad or character argument; found "&2".', ERRORTEXT('88.910'))
+    self~assertSame('Constant "&2" of object "&1" has not been initialized.', ERRORTEXT('97.4'))
+    self~assertSame('External routine "&1" failed.', ERRORTEXT('40.1'))
+    self~assertSame('', ERRORTEXT('40.10'))   -- 40.010 does not exist
+    self~assertSame('', ERRORTEXT('99.1'))    -- nor does 99.001
+    self~assertSame('', ERRORTEXT('50.1'))    -- nor 50
+    self~assertSame('Unable to open file "&1" for reading; open result was "&2".', ERRORTEXT('98.999'))
+
+-- the CODE of a condition object gives its message
+::method test_ERRORTEXT_condition_code
+    signal on syntax
+    raise syntax 98.914 array ("x")
+    self~fail("no SYNTAX condition")
+syntax:
+    self~assertSame('Unable to convert object "&1" to a string value.', ERRORTEXT(condition("o")~code))
+
+-- a whole number is a major error number, as it always was
+::method test_ERRORTEXT_whole_numbers
+    self~assertSame('Incorrect call to routine.', ERRORTEXT('40.0'))
+    self~assertSame('Incorrect call to routine.', ERRORTEXT('40.000'))
+    self~assertSame('Incorrect call to routine.', ERRORTEXT('40.'))
+    self~assertSame('Incorrect call to routine.', ERRORTEXT('4.0E1'))
+    self~assertSame('Incorrect call to routine.', ERRORTEXT(' 40 '))
+
+-- an error code that is not nn.nnn with nn in 0-99 and nnn in 0-999
+::method test_ERRORTEXT_bad_subcode
+    do code over '120.1', '-1.1', '40.x', '.1', '40.1000', '40.1.2', '40. 1x'
+        self~assertSame(40.926, self~errortextError(code), code)
+    end
+    self~assertSame(40.903, self~errortextError('400'))      -- unchanged
+    self~assertSame(40.903, self~errortextError('40.0E1'))   -- 400, unchanged
+    self~assertSame(40.12, self~errortextError('x'))         -- unchanged
+
+-- the SYNTAX code ERRORTEXT(code) raises, or "" if none
+::method errortextError private
+    use arg code
+    signal on syntax
+    call ERRORTEXT code
+    return ""
+syntax:
+    return condition("o")~code
 
 ::options novalue syntax
