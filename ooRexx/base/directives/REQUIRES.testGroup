@@ -429,4 +429,43 @@ return testResult
   return requires -- keep this to avoid temp files going away early
 
 
+-- #1865: "./name" and "../name" are searched for like any other relative
+-- name, so a package can require files next to it or in its parent
+-- directory, whatever the current directory is
+::method test_bug_1865
+  s = .ooRexxUnit.directory.separator
+  base = .TemporaryTestDirectory~new(self, "test_bug_1865_requires")~~create
+  app = .TemporaryTestDirectory~new(base, "app")~~create
+  lib = .TemporaryTestDirectory~new(base, "lib")~~create
+  cwd = .TemporaryTestDirectory~new(base, "cwd")~~create
+
+  files = .Array~new
+  files~append(.TemporaryTestFile~new(lib, "bug1865up.cls")~~create(("::class bug1865up public", "::constant where 'parent of same'")))
+  files~append(.TemporaryTestFile~new(app, "bug1865same.cls")~~create(("::class bug1865same public", "::constant where 'same'")))
+  main = .TemporaryTestFile~new(app, "main.rex")~~create(( -
+    "return .bug1865same~where '/' .bug1865up~where", -
+    "::requires '."s"bug1865same.cls'", -
+    "::requires '.."s"lib"s"bug1865up.cls'"))
+  files~append(main)
+
+  r = .nil
+  oldDirectory = directory()
+  call directory cwd~absolutePath
+  signal on syntax name restore
+  call (main~absolutePath)
+  r = result
+restore:
+  signal off syntax
+  call directory oldDirectory
+
+  do f over files
+    f~delete
+  end
+  do d over (cwd, lib, app, base)
+    d~delete
+  end
+
+  self~assertSame("same / parent of same", r)
+
+
 ::options all syntax
