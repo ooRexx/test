@@ -175,6 +175,19 @@ else
   self~assertTrue(SysIsFile(self~existing~name))
   call directory current
 
+-- #1940: a name followed by a path separator names a directory
+::method test_trailing_separator
+  sep = .File~separator
+  file = self~existing~fullName || sep
+  self~assertFalse(SysIsFile(file), "SysIsFile" file)
+  self~assertFalse(SysFileExists(file), "SysFileExists" file)
+  self~assertFalse(SysIsFileDirectory(file), "SysIsFileDirectory" file)
+
+  dir = self~existingDir~fullName || sep
+  self~assertFalse(SysIsFile(dir), "SysIsFile" dir)
+  self~assertTrue(SysFileExists(dir), "SysFileExists" dir)
+  self~assertTrue(SysIsFileDirectory(dir), "SysIsFileDirectory" dir)
+
 
 -- SysIsFileDirectory
 

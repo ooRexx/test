@@ -2339,6 +2339,28 @@ notready:
   return .false
 
 
+-- #1940 a stream name followed by a path separator names a directory,
+-- not the file without the separator
+::method test_bug_1940
+  sep = .File~separator
+  f = .TemporaryTestFile~new(, "test_bug_1940")~create("first")
+  name = f~absolutePath
+
+  self~assertSame("", stream(name || sep, "c", "query exists"))
+
+  -- writing must not go to the file
+  self~assertSame(1, lineout(name || sep, "second"))
+  call lineout name || sep
+  self~assertSame(1, .Stream~new(name)~arrayIn~items)
+
+  -- nor create one without the separator
+  new = name || "_new"
+  self~assertSame(1, lineout(new || sep, "x"))
+  call lineout new || sep
+  self~assertFalse(.File~new(new)~exists, new "created")
+  if .File~new(new)~exists then .File~new(new)~delete
+
+
 -- #1917 LINEIN fails after SEEK CHAR, LINEIN, SEEK LINE
 ::method test_bug_1917
   f = .TemporaryTestFile~new(, "test_bug_1917")
