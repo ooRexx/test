@@ -352,7 +352,7 @@ return testResult
 ::method test_requires_handle_name_not_a_string
   -- the requires file must exist: it is looked for before the security
   -- manager is asked
-  required = .TemporaryTestFile~new(self, "requires_name_present.tmp.cls")~create(.array~of("return"))
+  required = self~tempFile("requires_name_present.tmp.cls")~create(.array~of("return"))
   source = .array~of( -
     "r = .Routine~new('', ""signal on syntax; return .Package~new('', '')~loadPackage('" || required~fullName || "')~name; syntax: return condition('o')~code condition('o')~message"")", -
     "r~setSecurityManager(.mgr~new)", -
@@ -363,7 +363,7 @@ return testResult
     "  if name \= 'REQUIRES' then return 0", -
     "  args[1]['NAME'] = .object~new", -
     "  return 1")
-  program = .TemporaryTestFile~new(self, "requires_name.tmp.rex")~create(source)
+  program = self~tempFile("requires_name.tmp.rex")~create(source)
   output = .array~new
   theRC = issueCmd("rexx" program~quotedName, output)
   self~assertSame(1, output~items, "rexx ended with rc" theRC "after" output~items "lines")
@@ -459,6 +459,14 @@ return testResult
   self~runWithSecMgr(".Stream~new('.')~~open('read shared')", mgr)
   self~assertSame("STREAM", mgr~allMessages, "Security manager STREAM event expected")
   self~assertSame("NAME", mgr~allEntries("STREAM"))
+
+
+-- a temporary file whose name is unique to this test class: the four
+-- subclasses run the same tests, and a TemporaryTestFile deletes its file
+-- when it is garbage collected, which could happen while the next one uses it
+::method tempFile
+  use strict arg name
+  return .TemporaryTestFile~new(self, self~class~id~lower"."name)
 
 
 -- as all REQUIRES tests need a requires file to load, and
