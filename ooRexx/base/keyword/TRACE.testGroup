@@ -1349,8 +1349,8 @@ filter_actual: procedure      -- returns an array which does not have "Routine" 
   output = .array~new
   theRC = issueCmd("rexx" program~quotedName, output)
   self~assertSame(0, theRC, "rexx ended with rc" theRC)
-  -- the destination got the trace lines of the TRACED routine; its own
-  -- trace lines went to the console, before ours
+  -- the destination got the trace lines of the TRACED routine; its own code
+  -- runs for a trace line, and is not traced
   self~assertTrue(output~items > 0, "no output")
   self~assertSame("lines", output~lastItem~word(1), output~lastItem)
   self~assertTrue(output~lastItem~word(2) > 0, output~lastItem)
@@ -1402,6 +1402,94 @@ filter_actual: procedure      -- returns an array which does not have "Routine" 
   self~assertSame("98.900 97.1 11.1", codes~makeString("line", " "), "rexx ended with rc" theRC)
   self~assertFalse(output~hasItem("not reached"))
   self~assertSame("Error 98.900:", output~lastItem~subword(1, 2), "rexx ended with rc" theRC)
+
+
+-- bug #2163: building and writing out a trace line runs Rexx code: TraceObject
+-- (and the DateTime and Validate code it uses), its collector and notify
+-- objects, a makeString method given to TraceObject.  When that code was
+-- traced, each of its trace lines ran it again, recursively, until the C stack
+-- ran out and the interpreter crashed.  The Rexx code that runs for a trace
+-- line is now never traced.  Each case runs in a child process, so that a
+-- crash cannot take the test suite with it.
+
+-- the REXX package traced, through Package~options
+::method test_traced_rexx_package
+  output = self~runTraceChild("traced_rexx_package.tmp.rex", .array~of( -
+    "r = .object~package~options('T', 'r')", -
+    "trace r", -
+    "x = 1", -
+    "say .DateTime~new(2026, 11, 10)~standardDate"))
+  self~assertTrue(output~hasItem("20261110"), output~lastItem)
+
+-- a traced TraceObject collector
+::method test_traced_trace_collector
+  output = self~runTraceChild("traced_collector.tmp.rex", .array~of( -
+    ".traceObject~collector = .Collector~new", -
+    "x = 1", -
+    "say 'collected' .Collector~count", -
+    "::options trace r", -
+    "::class Collector", -
+    "::attribute count class", -
+    "::method init class", -
+    "  self~count = 0", -
+    "::method append", -
+    "  use arg traceObject", -
+    "  .Collector~count += 1"))
+  self~assertSame("collected", output~lastItem~word(1), output~lastItem)
+  self~assertTrue(output~lastItem~word(2) > 0, output~lastItem)
+  self~assertFalse(self~traced(output, ".Collector~count += 1"))
+
+-- a traced TraceObject notify object
+::method test_traced_trace_notify
+  output = self~runTraceChild("traced_notify.tmp.rex", .array~of( -
+    ".traceObject~notify = .Notified~new", -
+    "x = 1", -
+    "say 'notified' .Notified~count", -
+    "::options trace r", -
+    "::class Notified", -
+    "::attribute count class", -
+    "::method init class", -
+    "  self~count = 0", -
+    "::method append", -
+    "  use arg traceObject", -
+    "  .Notified~count += 1"))
+  self~assertSame("notified", output~lastItem~word(1), output~lastItem)
+  self~assertTrue(output~lastItem~word(2) > 0, output~lastItem)
+  self~assertFalse(self~traced(output, ".Notified~count += 1"))
+
+-- a traced makeString method given to TraceObject
+::method test_traced_trace_makestring
+  output = self~runTraceChild("traced_makestring.tmp.rex", .array~of( -
+    ".traceObject~setMakeString(.methods['MS'])", -
+    "x = 1", -
+    "say 'done'", -
+    "::options trace r", -
+    "::method ms", -
+    "  use arg traceObject", -
+    "  return '*' traceObject['TRACELINE']"))
+  self~assertSame("done", output~lastItem)
+  -- the trace lines went through the method...
+  self~assertTrue(self~traced(output, "x = 1", "*"))
+  -- ...which was not traced
+  self~assertFalse(self~traced(output, "return '*'"))
+
+-- runs a child program, which must end with rc 0, and returns its output
+::method runTraceChild
+  use strict arg name, source
+  program = .TemporaryTestFile~new(self, name)~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame(0, theRC, "rexx ended with rc" theRC)
+  return output
+
+-- is there a trace line of a clause, starting with prefix?
+::method traced
+  use strict arg output, clause, prefix = ""
+  do line over output
+    if line~startsWith(prefix), line~pos("*-*") > 0, line~pos(clause) > 0 then
+      return .true
+  end
+  return .false
 
 
 ::class ArrayStream subclass Array inherit Stream
