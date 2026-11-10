@@ -559,6 +559,35 @@ return testResult
   self~expectSyntax(93.902)
   .object~new~'OBJECTNAME='(1,2)
 
+-- bug #2157: the copy of the object variables went to the original object,
+-- and the copy kept the original variables, so that a method that copied its
+-- own object then assigned its exposed variables in the copy
+::method test_copy_self_exposed_variables
+  o = .CopySelf~new
+  c = o~copyThenAssign
+  self~assertSame(5, o~a, "the original")
+  self~assertSame(1, c~a, "the copy")
+
+-- bug #2157: the original object got its new variables without the write
+-- barrier.  An object of the initial image (here .true) lost them in the next
+-- garbage collection, and the heap was corrupted.  In a child process, as it
+-- changes .true and a crash cannot take the test suite with it.
+::method test_copy_image_object_variables
+  source = .array~of( -
+    ".true~objectName = 'one'", -
+    "c = .true~copy", -
+    "call gc", -
+    "junk = .array~new", -
+    "do k = 1 to 20000", -
+    "  junk~append(.directory~new); junk~append(copies('y', k // 200)); junk~append(.object~new)", -
+    "end", -
+    "say .true~objectName", -
+    "say c~objectName")
+  program = .TemporaryTestFile~new(self, "copy_image_object.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame("one one", output~makeString("line", " "), "rexx ended with rc" theRC)
+
 ::method test_objectname_get_one_arg
   self~expectSyntax(93.902)
   .object~new~objectname(1)
@@ -1382,6 +1411,18 @@ return testResult
 
 ::method string
   return "This is a test..."
+
+-- copies itself, then assigns an exposed variable (bug #2157)
+::class CopySelf
+::attribute a
+::method init
+  expose a
+  a = 1
+::method copyThenAssign
+  expose a
+  c = self~copy
+  a = 5
+  return c
 
 ::class test2 subclass test1
 ::method init
