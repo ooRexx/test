@@ -453,6 +453,84 @@ return testResult
   self~assertSame("NAME", mgr~allEntries("STREAM"))
   self~assertSame(chars(this), stream)
 
+-- a security manager can replace a stream by any object.  When the program
+-- ends, its streams are closed: an object with no CLOSE method made the
+-- interpreter crash.  Now the error is raised.  Run in a child process, so
+-- that a crash cannot take the test suite with it.
+::method test_stream_replace_no_close
+  source = .array~of( -
+    "r = .Routine~new('r', ""call lineout 'replaced.tmp.txt', 'x'; return 'wrote'"")", -
+    "r~setSecurityManager(.mgr~new)", -
+    "say r~call", -
+    "::class mgr", -
+    "::method unknown", -
+    "  use arg name, args", -
+    "  if name \= 'STREAM' then return 0", -
+    "  args[1]~stream = .sink~new", -
+    "  return 1", -
+    "::class sink", -
+    "::method lineout", -
+    "  return 0")
+  program = self~tempFile("stream_replace_no_close.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame("wrote", output[1], "rexx ended with rc" theRC)
+  self~assertSame("Error 97.1:", output~lastItem~subword(1, 2), "rexx ended with rc" theRC)
+  self~assertTrue(output~lastItem~pos('"CLOSE"') > 0, output~lastItem)
+
+-- the CLOSE of a replacement stream that raises an error: the error is raised
+-- once, and the stream is closed only once (it was closed twice)
+::method test_stream_replace_close_fails
+  source = .array~of( -
+    "r = .Routine~new('r', ""call lineout 'replaced.tmp.txt', 'x'; return 'wrote'"")", -
+    "r~setSecurityManager(.mgr~new)", -
+    "say r~call", -
+    "::class mgr", -
+    "::method unknown", -
+    "  use arg name, args", -
+    "  if name \= 'STREAM' then return 0", -
+    "  args[1]~stream = .sink~new", -
+    "  return 1", -
+    "::class sink", -
+    "::method lineout", -
+    "  return 0", -
+    "::method close", -
+    "  say 'closing'", -
+    "  raise syntax 98.900 array('close failed')")
+  program = self~tempFile("stream_replace_close_fails.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  closing = 0
+  do line over output
+    if line == "closing" then closing += 1
+  end
+  self~assertSame("wrote", output[1], "rexx ended with rc" theRC)
+  self~assertSame(1, closing, "rexx ended with rc" theRC)
+  self~assertSame("Error 98.900:", output~lastItem~subword(1, 2), "rexx ended with rc" theRC)
+
+-- when the program ends with an error, a replacement stream that cannot be
+-- closed does not hide it: the error reported is the program's own (here,
+-- the replacement has no LINEOUT either)
+::method test_stream_replace_error_unwinding
+  data = self~tempFile("stream_replace_unwinding.tmp.txt")~create
+  source = .array~of( -
+    "call lineout '" || data~fullName || "', 'data'", -
+    "r = .Routine~new('r', ""call lineout 'replaced.tmp.txt', 'x'; return 'wrote'"")", -
+    "r~setSecurityManager(.mgr~new)", -
+    "say r~call", -
+    "::class mgr", -
+    "::method unknown", -
+    "  use arg name, args", -
+    "  if name \= 'STREAM' then return 0", -
+    "  args[1]~stream = .object~new", -
+    "  return 1")
+  program = self~tempFile("stream_replace_unwinding.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame("Error 97.1:", output~lastItem~subword(1, 2), "rexx ended with rc" theRC)
+  self~assertTrue(output~lastItem~pos('"LINEOUT"') > 0, output~lastItem)
+  self~assertSame("data", data~arrayIn~makeString("line", "|"))
+
 -- @@disabled@@ Security manager only triggers on stream BIFs, not for .Stream methods
 ::method disabled_test_stream_class
   mgr = .Collector~new
