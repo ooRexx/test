@@ -157,7 +157,7 @@ else
   parse value time("hours") time() with h time
   parse var time hh ":" mm ":" ss
   self~assertSame(h, hh + 0)
-  self~assertFalse(h~startsWith("0"), "h should have no leading zeroes, found" h)
+  self~assertFalse(h~length > 1 & h~startsWith("0"), "h should have no leading zeroes, found" h)
 
 -- minutes, mmmm, no leading zeroes
 ::method test_simple_minutes
@@ -166,7 +166,7 @@ else
   self~assertTrue(mmmm~length >= 1 & mmmm~length <= 4, "mmmm should be one to four digits, found" mmmm)
   self~assertTrue(mmmm~verify(.String~digit) = 0, "mmmm should be digits, found" mmmm)
   self~assertSame(mmmm, hh * 60 + mm)
-  self~assertFalse(mmmm~startsWith("0"), "mmmm should have no leading zeroes, found" mmmm)
+  self~assertFalse(mmmm~length > 1 & mmmm~startsWith("0"), "mmmm should have no leading zeroes, found" mmmm)
 
 -- seconds, sssss, no leading zeroes
 ::method test_simple_seconds
@@ -175,7 +175,7 @@ else
   self~assertTrue(sssss~length >= 1 & sssss~length <= 5, "seconds should be one to five digits, found" sssss)
   self~assertTrue(sssss~verify(.String~digit) = 0, "sssss should be digits, found" sssss)
   self~assertSame(sssss, hh * 3600 + mm * 60 + ss)
-  self~assertFalse(sssss~startsWith("0"), "sssss should have no leading zeroes, found" sssss)
+  self~assertFalse(sssss~length > 1 & sssss~startsWith("0"), "sssss should have no leading zeroes, found" sssss)
 
 -- ticks, dddddddddddd seconds since 1.1.1970, no leading zeroes
 ::method test_simple_ticks
