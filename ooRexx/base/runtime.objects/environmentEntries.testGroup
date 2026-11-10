@@ -264,6 +264,46 @@ TRACEOUTPUT
     self~assertSame(line~word(1), line~word(2), line)
   end
 
+-- the LINEIN of .debugInput can be a Rexx method that runs under interactive
+-- trace itself: each of its debug pauses read from .debugInput again, which
+-- recursed until the interpreter crashed.  Debug pauses are now skipped while
+-- a line of debug input is being read (its trace lines are still written).
+-- In a child process, so that a crash cannot take the test suite with it.
+::method test_debuginput_linein_traced
+  source = .array~of( -
+    ".traceOutput~destination(.sink~new)", -
+    ".debugInput~destination(.reader~new('a = 2', 'trace off'))", -
+    "trace ?r", -
+    "a = 1", -
+    ".debugInput~destination", -
+    ".traceOutput~destination", -
+    "say '[2]' '[' || a || ']'", -
+    "say '[2]' '[' || .reader~count || ']'", -
+    "exit", -
+    "-- answers its items in order, under interactive trace", -
+    "::class reader", -
+    "::attribute count class", -
+    "::method init class", -
+    "  self~count = 0", -
+    "::method init", -
+    "  expose items", -
+    "  items = arg(1, 'a')", -
+    "::method linein", -
+    "  expose items", -
+    "  trace ?r", -
+    "  .reader~count += 1", -
+    "  return items~delete(1)", -
+    "::class sink", -
+    "::method lineout", -
+    "  return 0")
+  program = .TemporaryTestFile~new(self, "debuginput_linein_traced.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame(2, output~items, "rexx ended with rc" theRC "after" output~items "lines")
+  do line over output
+    self~assertSame(line~word(1), line~word(2), line)
+  end
+
 
 -- .local has Streams .stderr, stdin, .stdout,
 -- RexxQueue .stdque, and Array .syscargs
