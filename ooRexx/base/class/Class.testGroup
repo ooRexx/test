@@ -1184,6 +1184,58 @@ getBags: procedure         -- return indices in an index bag, and method items i
     self~assertSame(line~word(2), line~word(1), line)
   end
 
+-- bug #2164: subclass and mixinclass (and so a ::CLASS directive with
+-- METACLASS) send NEW to the metaclass; when that is a user method that
+-- answered something other than a class (a string, .nil, an object, or
+-- nothing), the interpreter crashed.  It must raise 99.927, as for a metaclass
+-- that is not one.  In a child process, so that a crash cannot take the test
+-- suite with it.
+::method test_metaclass_new_not_a_class
+  source = .array~of( -
+    "call test 99.927, 'c = .object~subclass(""c"", .answersString)'", -
+    "call test 99.927, 'c = .object~subclass(""c"", .answersNil)'", -
+    "call test 99.927, 'c = .object~subclass(""c"", .answersObject)'", -
+    "call test 99.927, 'c = .object~subclass(""c"", .answersNothing)'", -
+    "call test 99.927, 'c = .object~mixinclass(""c"", .answersString)'", -
+    "call test 'ok', 'c = .object~subclass(""c"", .answersClass)'", -
+    "exit", -
+    "test: procedure", -
+    "  use arg expected, clause", -
+    "  signal on syntax", -
+    "  interpret clause", -
+    "  say 'ok' expected clause", -
+    "  return", -
+    "syntax: say condition('o')~code expected clause", -
+    "  return", -
+    "::class answersString subclass class", -
+    "::method new class; return 'x'", -
+    "::class answersNil subclass class", -
+    "::method new class; return .nil", -
+    "::class answersObject subclass class", -
+    "::method new class; return .object~new", -
+    "::class answersNothing subclass class", -
+    "::method new class; return", -
+    "::class answersClass subclass class", -
+    "::method new class; forward class (super)")
+  program = .TemporaryTestFile~new(self, "metaclass_new.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame(6, output~items, "rexx ended with rc" theRC "after" output~items "lines")
+  do line over output
+    self~assertSame(line~word(2), line~word(1), line)
+  end
+  -- the same through a ::CLASS directive
+  source = .array~of( -
+    "say 'not reached'", -
+    "::class c metaclass answersString", -
+    "::class answersString subclass class", -
+    "::method new class; return 'x'")
+  program = .TemporaryTestFile~new(self, "metaclass_new_directive.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertFalse(output~hasItem("not reached"), "rexx ended with rc" theRC)
+  self~assertSame("Error 99.927:", output~lastItem~subword(1, 2), "rexx ended with rc" theRC)
+
 ::method test_delete_no_args
   self~expectSyntax(88.901)
   .defineTesterBase~delete
