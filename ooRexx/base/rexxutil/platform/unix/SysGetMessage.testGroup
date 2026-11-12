@@ -54,6 +54,7 @@ return testResult
 ::constant rexxCat "rexx.cat"
 ::constant messageNotFound "Error: Message not found"
 ::constant catalogNotFound "Error: Message catalog not found"
+::constant catalogInvalid "Error: Invalid message catalog"
 ::constant catopenNotSupported "Error: Message catalog (catopen) not supported"
 
 ::constant message5 (errortext(5)) -- "System resources exhausted."
@@ -68,6 +69,51 @@ return testResult
 
 ::method catOpenSupported
   return self~class~catOpenSupported
+
+-- is this the GNU C library?  Its catalog format is the one that the
+-- damaged catalogs of these tests have; "getconf GNU_LIBC_VERSION" answers
+-- "glibc 2.39", and fails with any other library
+::method isGlibc
+  if \self~catopenSupported | SysSearchPath("PATH", "getconf") == "" then
+    return .false
+  address "" "getconf GNU_LIBC_VERSION" with output stem version. error stem ignore.
+  return rc == 0 & version.0 > 0 & version.1~abbrev("glibc")
+
+-- read a damaged catalog: the answer is always "Invalid message catalog"
+::method assertInvalidCatalog
+  use strict arg contents
+  catalog = .TemporaryTestFile~new(self, "test_damaged.cat")
+  catalog~create(contents)
+  messages = .array~new
+  do set = 1 to 3
+    do number = 1 to 3
+      messages~append(SysGetMessageX(set, number, catalog~string))
+    end
+  end
+  messages~append(SysGetMessage(1, catalog~string))
+  messages~append(SysGetMessage(2, catalog~string, 1, 2, 3))
+  catalog~delete
+  do message over messages
+    self~assertSame(self~catalogInvalid, message)
+  end
+
+-- compile the test catalog and return its contents, .nil if this cannot be done
+::method compiledCatalog
+  if SysSearchPath("PATH", "gencat") == "" then
+    return .nil
+  input = .TemporaryTestFile~new(self, "test_catalog.inp")
+  input~createFromResource("test_catalog")
+  catalog = .TemporaryTestFile~new(self, "test_catalog.cat")
+  address "" "gencat" catalog input with output stem ignore. error stem ignore.
+  gencatRc = rc
+  input~delete
+  if gencatRc \= 0 then
+    return .nil
+  stream = .Stream~new(catalog)
+  contents = stream~charIn(1, stream~chars)
+  stream~close
+  catalog~delete
+  return contents
 
 
 ::method test_no_args
@@ -166,6 +212,88 @@ return testResult
   self~assertSame("set 100, no insert %s %2$s  %1$s", SysgetMessageX(100, 3, catalog~string, 1, 2, 3))
   self~assertSame(self~messageNotFound, SysgetMessageX(3, 1, catalog~string))
   catalog~delete
+
+-- a GNU C library catalog is three 32-bit words (magic number, buckets in a
+-- plane, planes), two copies of a table of three words for each bucket of
+-- each plane, and the messages.  The library crashed on the catalogs below.
+
+-- a catalog with no buckets (a division by zero)
+::method test_catalog_no_buckets
+  if \self~isGlibc then return
+  self~assertInvalidCatalog("DE080496 00000000 01000000 00"x)
+
+-- a catalog with no planes
+::method test_catalog_no_planes
+  if \self~isGlibc then return
+  self~assertInvalidCatalog("DE080496 01000000 00000000 00"x)
+
+-- a header for a table that the file does not have (a read after its end)
+::method test_catalog_no_table
+  if \self~isGlibc then return
+  self~assertInvalidCatalog("DE080496 A0860100 01000000 00"x)
+  self~assertInvalidCatalog("DE080496 FFFFFFFF FFFFFFFF 00"x)
+  self~assertInvalidCatalog("DE080496 01000000 01000000 00"x)
+
+-- a catalog that is only its header, or less
+::method test_catalog_header_only
+  if \self~isGlibc then return
+  self~assertInvalidCatalog("DE080496 01000000 01000000"x)
+  -- with less than a header the library does not open it
+  catalog = .TemporaryTestFile~new(self, "test_damaged.cat")
+  catalog~create("DE080496 01000000"x)
+  message = SysGetMessage(1, catalog~string)
+  catalog~delete
+  self~assertSame(self~catalogNotFound, message)
+
+-- a file that is not a catalog is not opened, as before
+::method test_catalog_not_a_catalog
+  if \self~catopenSupported then return
+  catalog = .TemporaryTestFile~new(self, "test_damaged.cat")
+  catalog~create("This is not a message catalog."~copies(10))
+  message = SysGetMessage(1, catalog~string)
+  messageX = SysGetMessageX(1, 1, catalog~string)
+  catalog~delete
+  self~assertSame(self~catalogNotFound, message)
+  self~assertSame(self~catalogNotFound, messageX)
+
+-- a compiled catalog cut short
+::method test_catalog_truncated
+  if \self~isGlibc then return
+  contents = self~compiledCatalog
+  if contents == .nil then return
+  do length = 13 to contents~length - 1 by 7
+    self~assertInvalidCatalog(contents~left(length))
+  end
+
+-- a compiled catalog whose last message has no end
+::method test_catalog_no_terminator
+  if \self~isGlibc then return
+  contents = self~compiledCatalog
+  if contents == .nil then return
+  self~assertInvalidCatalog(contents || "x")
+  self~assertInvalidCatalog(contents~strip("trailing", "00"x))
+
+-- a compiled catalog with the offset of a message after the end of the file
+::method test_catalog_offset_not_in_file
+  if \self~isGlibc then return
+  contents = self~compiledCatalog
+  if contents == .nil then return
+  -- the header is in the byte order of the machine: the buckets and the
+  -- planes of this small catalog are the smaller reading of each word
+  buckets = min(contents~substr(5, 4)~c2d, contents~substr(5, 4)~reverse~c2d)
+  planes = min(contents~substr(9, 4)~c2d, contents~substr(9, 4)~reverse~c2d)
+  tableLength = buckets * planes * 12
+  -- both tables with all their bits on: every offset is too large
+  self~assertInvalidCatalog(contents~overlay("FF"x~copies(2 * tableLength), 13))
+  -- the size of the file as the offset of one entry, in both tables and
+  -- in each byte order
+  size = contents~length~d2x(8)~x2c
+  do position = 21 by 12 to 12 + tableLength
+    damaged = contents~overlay(size, position)~overlay(size, position + tableLength)
+    self~assertInvalidCatalog(damaged)
+    damaged = contents~overlay(size~reverse, position)~overlay(size~reverse, position + tableLength)
+    self~assertInvalidCatalog(damaged)
+  end
 
 ::resource test_catalog
 $set 1
