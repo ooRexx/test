@@ -740,6 +740,34 @@ return
   p = .Package~new("", .resources~tstDefined, .routines["TSTROUTINE"])
   self~assertEquals("ClassPublic RoutinePublic Class Routine", p~Routines~tstDefined~call)
 
+-- context is a native method, which has no package: Package, Routine and
+-- Method new and newFile crashed (SIGSEGV) when the new code looked up a
+-- name that it did not find; now nothing is inherited, as with no context
+-- (in a child process, so that a crash does not end the test run)
+::method test_new_context_nativemethod
+  code = "say .tstNativeContext"   -- a class of the child program, not visible
+  file = .TemporaryTestFile~new(self, "nativeContext.tmp.rex")~create(code)
+  source = .array~of( -
+    "parse arg file", -
+    "native = .Method~loadExternalMethod('m', 'LIBRARY rxregexp RegExp_Pos')", -
+    "code = '"code"'", -
+    "p = .Package~new('p', code, native)", -
+    ".Routine~new('r', code, native)~call", -
+    ".Routine~newFile(file, native)~call", -
+    ".object~subclass('t1')~~define('m', .Method~new('m', code, native))~new~m", -
+    ".object~subclass('t2')~~define('m', .Method~newFile(file, native))~new~m", -
+    "say 'done'", -
+    "::class tstNativeContext")
+  program = .TemporaryTestFile~new(self, "nativeContextMain.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName file~quotedName, output)
+  expected = .array~of(".TSTNATIVECONTEXT", ".TSTNATIVECONTEXT", ".TSTNATIVECONTEXT", -
+                       ".TSTNATIVECONTEXT", ".TSTNATIVECONTEXT", "done")
+  self~assertSame(expected~items, output~items, "rexx ended with rc" theRC "after" output~items "lines")
+  do i = 1 to min(expected~items, output~items)
+    self~assertSame(expected[i], output[i], "line" i)
+  end
+
 -- method 'findProgram' with no args
 ::method test_package_findProgram_no_arg
   self~expectSyntax(88.901) -- Missing argument; the name argument is required
