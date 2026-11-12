@@ -630,8 +630,8 @@ return testResult
   self~assertSyntaxError(18.2, "select; when 1; end")
 
 ::method test_select_when_expression_then
-  -- END has no corresponding DO, LOOP, or SELECT
-  self~assertSyntaxError(10.1, "select; when 1 then; end")
+  -- END must not immediately follow THEN (bug #2024; 10.1 before)
+  self~assertSyntaxError(10.5, "select; when 1 then; end")
 
 -- bug #2018: a WHEN cannot be the instruction of an empty THEN.
 -- .routine~new only translates: the code must not run, as running it
