@@ -223,13 +223,86 @@ syntax:
     self~assertSame(40.903, self~errortextError('40.0E1'))   -- 400, unchanged
     self~assertSame(40.12, self~errortextError('x'))         -- unchanged
 
+-- the values fill the substitution markers of a secondary message
+::method test_ERRORTEXT_values
+    self~assertSame('Unable to convert object "x" to a string value.', ERRORTEXT('98.914', .array~of('x')))
+    self~assertSame('Argument 3 is an invalid pad or character argument; found "ab".', ERRORTEXT('88.910', .array~of(3, 'ab')))
+    -- the markers are not in order in 97.4
+    self~assertSame('Constant "C" of object "o" has not been initialized.', ERRORTEXT('97.4', .array~of('o', 'C')))
+    -- other values give their string value as the interpreter takes it for
+    -- its own messages: no STRING method is run, and an object without a
+    -- built-in string value gives its default name
+    self~assertSame('Unable to convert object "12.50" to a string value.', ERRORTEXT('98.914', .array~of(12.50)))
+    self~assertSame('Unable to convert object "mb" to a string value.', ERRORTEXT('98.914', .array~of(.mutableBuffer~new('mb'))))
+    self~assertSame('Unable to convert object "The NIL object" to a string value.', ERRORTEXT('98.914', .array~of(.nil)))
+    self~assertSame('Unable to convert object "a STRINGY" to a string value.', ERRORTEXT('98.914', .array~of(.stringy~new)))
+    -- a subclass of Array is an array
+    self~assertSame('Unable to convert object "x" to a string value.', ERRORTEXT('98.914', .myArray~of('x')))
+    -- a single string is an array with one item: ("x") is not an array term
+    self~assertSame('Unable to convert object "x" to a string value.', ERRORTEXT('98.914', 'x'))
+    self~assertSame('Unable to convert object "x" to a string value.', ERRORTEXT('98.914', ('x')))
+    self~assertSame('Unable to convert object "7" to a string value.', ERRORTEXT('98.914', 3 + 4))
+    self~assertSame('Unable to convert object "4.5" to a string value.', ERRORTEXT('98.914', 1.5 * 3))
+    self~assertSame('Unable to convert object "sub" to a string value.', ERRORTEXT('98.914', .myString~new('sub')))
+    self~assertSame('Argument a b is an invalid pad or character argument; found "&2".', ERRORTEXT('88.910', 'a b'))
+
+-- the rules are those of the interpreter when it raises the error: a missing
+-- value is empty, extra values are ignored, and with fewer values than
+-- markers the markers left over are returned as they are
+::method test_ERRORTEXT_values_rules
+    self~assertSame('Argument  is an invalid pad or character argument; found "ab".', ERRORTEXT('88.910', .array~of(, 'ab')))
+    self~assertSame('Unable to convert object "x" to a string value.', ERRORTEXT('98.914', .array~of('x', 'y', 'z')))
+    self~assertSame('Argument 3 is an invalid pad or character argument; found "&2".', ERRORTEXT('88.910', .array~of(3)))
+    self~assertSame(ERRORTEXT('98.914'), ERRORTEXT('98.914', .array~new))
+    -- a message without markers, a major number and a code without a message
+    self~assertSame('Incorrect call to routine.', ERRORTEXT(40, .array~of('x')))
+    self~assertSame('Program interrupted.', ERRORTEXT('4', .array~of('x')))
+    self~assertSame('', ERRORTEXT('40.10', .array~of('x')))
+    self~assertSame('', ERRORTEXT(60, .array~of('x')))
+
+-- ERRORTEXT(c~code, c~additional) is the message of the condition object c
+::method test_ERRORTEXT_values_condition
+    do clause over 'x = 1 / 0', 'x = .nil~noSuchMethod', 'call ERRORTEXT 100', -
+                   'x = left("a", -1)', 'raise syntax 97.4 array ("o", "C")', -
+                   'raise syntax 88.910 array (3)', 'raise syntax 88.910 array (, "ab", "z")'
+        c = self~syntaxCondition(clause)
+        self~assertSame(c~message, ERRORTEXT(c~code, c~additional), clause)
+    end
+
+-- the values must be a single-dimensional array, or a string
+::method test_ERRORTEXT_values_bad
+    self~assertSame(40.912, self~errortextError('98.914', .object~new))
+    self~assertSame(40.912, self~errortextError('98.914', .list~of('x')))
+    self~assertSame(40.912, self~errortextError('98.914', .array~new(2, 2)))
+    self~assertSame(40.912, self~errortextError(40, .directory~new))
+    self~assertSame(40.4, self~syntaxCondition("call ERRORTEXT '98.914', .array~of('x'), 1")~code)
+
+-- the condition object of a SYNTAX condition raised by a clause
+::method syntaxCondition private
+    use arg clause
+    signal on syntax
+    interpret clause
+    return .nil
+syntax:
+    return condition("o")
+
 -- the SYNTAX code ERRORTEXT(code) raises, or "" if none
 ::method errortextError private
-    use arg code
+    use arg code, values
     signal on syntax
-    call ERRORTEXT code
+    if arg(2, "e") then call ERRORTEXT code, values
+    else call ERRORTEXT code
     return ""
 syntax:
     return condition("o")~code
+
+
+::class stringy
+::method string
+    return "a stringy"
+
+::class myArray subclass array
+
+::class myString subclass string
 
 ::options novalue syntax

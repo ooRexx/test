@@ -244,6 +244,32 @@ clean:   -- make sure that files do not exist
   compiled~delete
 
 
+-- RFE #766: ERRORTEXT with a second argument (the values for the
+-- substitution markers) is new in 5.3.0 (6.07); with one argument, it
+-- requires no more than before
+::method test_errortext_values_level
+  nl = .endOfLine
+  cases = .Array~of( -
+    .Array~of(60500, "x = errortext(40)"), -
+    .Array~of(60500, "x = errortext('98.914')"), -
+    .Array~of(60700, "x = errortext('98.914', 'x')"), -
+    .Array~of(60700, "x = 'ERRORTEXT'('98.914', 'x')"), -
+    .Array~of(60700, "call errortext '98.914', .array~of('x')"), -
+    .Array~of(60700, "call 'ERRORTEXT' '98.914', 'x'"), -
+    .Array~of(60500, "x = errortext('98.914', 'x')" || nl || "exit" || nl || "errortext: return 1") -
+  )
+  source = .TemporaryTestFile~new(self, "test_errortext_level.rex")
+  compiled = .TemporaryTestFile~new(self, "test_errortext_level.rexc")
+  do case over cases
+    source~create(case[2])
+    address "" "rexxc" self~q(source~fullName) self~q(compiled~fullName) "-s" with output stem o. error stem e.
+    self~assertRc(0, rc, "rexxc expected to compile" case[2] "with rc 0")
+    self~assertSame(case[1], requiredLanguageLevel(compiled), "required language level of:" case[2])
+  end
+  source~delete
+  compiled~delete
+
+
 -- the language level stored in the header of a program compiled by rexxc:
 -- after the shebang line, a 16-byte tag ("/**/@REXX"), four 16-bit fields
 -- (magic number, image version, word size, big-endian flag) and the level
