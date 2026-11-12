@@ -118,6 +118,37 @@ else
   self~assertTrue(external > 50, "an external call stopped the other threads while rxapi did not answer:" external"%")
   self~assertTrue(requires > 50, "a ::REQUIRES stopped the other threads while rxapi did not answer:" requires"%")
 
+::method test_bug_1762
+  -- bug #1762: rxapi did not close the connection of a client it had given
+  -- up on (the socket was left open when the connection object was deleted).
+  -- A client whose message rxapi could not find memory for waited forever
+  -- for its data to be read, and rxapi kept a socket for every client that
+  -- ended without closing its connection.  We start another rxapi (a private
+  -- XDG_RUNTIME_DIR), and a helper process counts its open files before,
+  -- while and after a client that is killed is connected to it.
+  -- Linux only: needs /proc and "timeout"
+  if .ooRexxUnit.OSName \== "LINUX" then return
+  rexx = .RexxInfo~executable
+  if rexx == .nil then return -- we don't know which rexx to run
+  rxapi = .File~new("rxapi", rexx~parent)  -- in the same directory as rexx
+  dir = SysTempFileName("/tmp/ooRexx-rxapi-1762-????")  -- short: rxapi's socket goes here
+  self~assertSame(0, SysMkDir(dir), "cannot create" dir)
+  .stream~new(dir"/helper.rex")~~open("write replace")~~arrayOut(.resources["HELPER1762.REX"])~~close
+  output = .array~new
+  -- the helper starts when the socket of that rxapi is there
+  address system 'export XDG_RUNTIME_DIR="'dir'";' -
+    '(exec' self~q(rxapi) '>/dev/null 2>&1) & echo $! >' self~q(dir"/rxapi.pid")';' -
+    'n=0; while [ $n -lt 50 ] && ! ls "'dir'"/.ooRexx-*.service >/dev/null 2>&1; do sleep 0.1; n=$((n+1)); done;' -
+    'timeout -s KILL 30' self~q(rexx) self~q(dir"/helper.rex") self~q(dir)';' -
+    'kill $(cat' self~q(dir"/rxapi.pid")') 2>/dev/null' -
+    with output using (output) error using (output)
+  address system "rm -rf" self~q(dir)
+  self~assertSame(1, output~items, "unexpected output from the helper:" output~toString(, " | "))
+  parse value output[1] with "files" before during after .
+  self~assertTrue(before~dataType("W") & during~dataType("W") & after~dataType("W"), "unexpected output from the helper:" output[1])
+  self~assertSame(before + 1, during, "a client is one more open file in rxapi:" output[1])
+  self~assertSame(before, after, "rxapi kept the socket of a client that was killed:" output[1])
+
 ::method q
   use strict arg string
   return '"'string'"'
@@ -196,6 +227,35 @@ wait: procedure                         -- no external calls: a busy wait
 
 ::resource "dummy.cls"
 return
+::END
+
+-- the helper for test_bug_1762, run with a private XDG_RUNTIME_DIR, where
+-- an rxapi of its own is running; its argument is that directory, which has
+-- the process id of that rxapi in rxapi.pid
+::resource "helper1762.rex"
+parse arg dir
+pid = .stream~new(dir"/rxapi.pid")~linein
+q = .RexxQueue~new
+-- a client that is killed while it is connected
+before = files(pid)
+address system '"'.RexxInfo~executable~absolutePath'"' '-e "q = .RexxQueue~new; call SysSleep 30"' -
+  '>/dev/null 2>&1 </dev/null & echo $! >"'dir'/client.pid"'
+client = .stream~new(dir"/client.pid")~linein
+do 50 while files(pid) = before         -- up to five seconds for it to connect
+  call SysSleep 0.1
+end
+during = files(pid)
+address system "kill -KILL" client
+do 50 while files(pid) > before         -- and five for rxapi to notice
+  call SysSleep 0.1
+end
+say "files" before during files(pid)
+exit 0
+
+files: procedure                        -- how many files a process has open
+  use arg pid
+  call SysFileTree "/proc/"pid"/fd/*", "f.", "O"
+  return f.0
 ::END
 
 
