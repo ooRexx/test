@@ -219,18 +219,11 @@ else
   call stream name, "c", "flush"       -- flush before checking
   self~assertFile("1    22   333  4444 55555")
 
-/*@@BUG
-Positioning/closing doesn't work for a binary stream, although docs say:
-"You can omit the string for persistent streams. If you specify line,
-the write position is set to the start of the line that was given,
-nothing is written to the stream, and the function returns 0. If you
-specify neither line nor string, the stream is closed."
-*/
-  self~assertSame(0, lineout(name, , 3)) -- position at record 3, @@instead clears record 2
+  -- at the start of a record, positioning and closing write nothing
+  self~assertSame(0, lineout(name, , 3)) -- position at record 3
   self~assertSame(0, lineout(name, "three"))
-  self~assertSame(0, lineout(name)) --@@clears record 4
---@@lf~assertFile("1    22   three4444 55555")
-  self~assertFile("1         three     55555") -- @@wrong
+  self~assertSame(0, lineout(name))      -- close
+  self~assertFile("1    22   three4444 55555")
 
 
 ::options all syntax
