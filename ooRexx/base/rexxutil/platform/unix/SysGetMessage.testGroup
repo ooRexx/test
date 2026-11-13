@@ -77,7 +77,10 @@ return testResult
   if \self~catopenSupported | SysSearchPath("PATH", "getconf") == "" then
     return .false
   address "" "getconf GNU_LIBC_VERSION" with output stem version. error stem ignore.
-  return rc == 0 & version.0 > 0 & version.1~abbrev("glibc")
+  -- "&" evaluates both sides: test version.1 only when there is one
+  if rc \== 0 | version.0 == 0 then
+    return .false
+  return version.1~abbrev("glibc")
 
 -- read a damaged catalog: the answer is always "Invalid message catalog"
 ::method assertInvalidCatalog
