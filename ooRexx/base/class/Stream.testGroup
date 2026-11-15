@@ -1520,6 +1520,41 @@ return testResult
   self~assertSame("1 two", output[2])
   self~assertSame("2 three", output[3])
 
+-- bug #2173: a socket as standard input is a transient stream, as a pipe is
+-- (Unix only: bash gives the program a TCP socket, "< /dev/tcp/host/port";
+-- the lines come from a thread of this process)
+::method test_stream_stdin_socket_2173
+  if "WINDOWS EMSCRIPTEN WASI"~wordPos(.ooRexxUnit.OSName) > 0 then return
+  if SysSearchPath("PATH", "bash") == "" then return
+  if RxFuncQuery("SockSocket") then do
+    call RxFuncAdd "SockLoadFuncs", "rxsock", "SockLoadFuncs"
+    if result \== 0 then return
+    call SockLoadFuncs "bypass"
+  end
+
+  source = .array~of( -
+    'say stream("STDIN", "c", "query streamtype")', -
+    's = .stream~new("STDIN")', -
+    'a = s~supplier', -
+    'b = s~supplier', -
+    'say a~index a~item', -
+    'say b~index b~item', -
+    'a~next', -
+    'say a~index a~item')
+  program = .TemporaryTestFile~new(self, "Stream_stdin_socket.tmp.rex")~create(source)
+
+  server = .StdinSocketServer~new(.array~of("one", "two", "three"))
+  if server~port == 0 then return
+  output = .array~new
+  theRC = issueCmd("bash -c 'rexx" program~quotedName "< /dev/tcp/127.0.0.1/"server~port"'", output)
+  server~finish
+  self~assertSame(0, theRC, "rexx ended with rc" theRC":" output~toString(, " | "))
+  self~assertSame(4, output~items, output~toString(, " | "))
+  self~assertSame("TRANSIENT", output[1])
+  self~assertSame("1 one", output[2])
+  self~assertSame("1 two", output[3])
+  self~assertSame("2 three", output[4])
+
 
 -- Regression test for a bug seen at one time.  (Don't know the number.)
 ::method test_flush_on_close_xxxxxx
@@ -2708,3 +2743,52 @@ notready:
   syntax: return condition("o")~rc
 
 ::options novalue syntax
+
+
+-- a listening socket on 127.0.0.1 that sends some lines to the first
+-- connection, from a thread of its own, and closes it
+::class StdinSocketServer
+::attribute port get
+::attribute done get
+
+::method init
+  expose port done socket
+  use strict arg lines
+  port = 0
+  done = .false
+  socket = SockSocket("AF_INET", "SOCK_STREAM", 0)
+  if socket < 0 then return
+  addr.!family = "AF_INET"
+  addr.!port = 0
+  addr.!addr = "127.0.0.1"
+  if SockBind(socket, "addr.!") \== 0 | SockListen(socket, 1) \== 0 | -
+     SockGetSockName(socket, "addr.!") \== 0 then do
+    call SockClose socket
+    return
+  end
+  port = addr.!port
+  self~serve(lines)
+
+::method serve unguarded
+  expose done socket
+  use strict arg lines
+  reply
+  connection = SockAccept(socket)
+  if connection >= 0 then do
+    call SockSend connection, lines~makeString("L", "0a"x)"0a"x
+    call SockShutDown connection, 1
+    call SockClose connection
+  end
+  call SockClose socket
+  done = .true
+
+-- if nobody connected (bash without /dev/tcp), connect to free the thread
+::method finish unguarded
+  expose port done
+  if done then return
+  s = SockSocket("AF_INET", "SOCK_STREAM", 0)
+  addr.!family = "AF_INET"
+  addr.!port = port
+  addr.!addr = "127.0.0.1"
+  call SockConnect s, "addr.!"
+  call SockClose s
