@@ -72,8 +72,11 @@ return testResult
 
 -- is this the GNU C library?  Its catalog format is the one that the
 -- damaged catalogs of these tests have; "getconf GNU_LIBC_VERSION" answers
--- "glibc 2.39", and fails with any other library
+-- "glibc 2.39", and fails with any other library.  getconf tells the C
+-- library of the host's commands: an interpreter compiled to WebAssembly
+-- has its own (wasi-libc, Emscripten's), whatever the host has
 ::method isGlibc
+  if "EMSCRIPTEN WASI"~wordPos(.ooRexxUnit.OSName) > 0 then return .false
   if \self~catopenSupported | SysSearchPath("PATH", "getconf") == "" then
     return .false
   address "" "getconf GNU_LIBC_VERSION" with output stem version. error stem ignore.
