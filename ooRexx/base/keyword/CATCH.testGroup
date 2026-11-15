@@ -1556,6 +1556,24 @@ novalueRaised:
   self~assertSame(0, theRC, "rexx ended with rc" theRC":" output~makeString)
   self~assertSame("ok", output~makeString~strip, output~makeString)
 
+-- RAISE ... RETURN (value) and EXIT (value): the value is in the RESULT entry
+-- of the condition object, for any condition
+::method test_raise_return_result_entry
+  do
+    call raiseUserResult "RETURN"
+  catch c = user r
+    out = c~result
+  end
+  self~assertSame("value RETURN", out)
+
+::method test_raise_exit_result_entry
+  do
+    call raiseUserResult "EXIT"
+  catch user r
+    out = condition("O")~result
+  end
+  self~assertSame("value EXIT", out)
+
 ::routine raiseErrorRc
   use arg rc
   raise error (rc)
@@ -1566,6 +1584,12 @@ novalueRaised:
 
 ::routine raiseUserTwo
   raise user two
+
+::routine raiseUserResult
+  use arg how
+  if how = "RETURN" then
+    raise user r return ("value RETURN")
+  raise user r exit ("value EXIT")
 
 ::routine raiseUserU5
   raise user u5
