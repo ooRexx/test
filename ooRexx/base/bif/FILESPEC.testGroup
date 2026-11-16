@@ -154,19 +154,19 @@ return testResult
   end
 
 ::method testSyntax01
-  self~expectSyntax(88.901)
+  self~expectSyntax(40.3)
   x = filespec()
 
 ::method testSyntax02
-  self~expectSyntax(88.901)
+  self~expectSyntax(40.3)
   x = filespec('E')
 
 ::method testSyntax03
-  self~expectSyntax(88.901)
+  self~expectSyntax(40.5)
   x = filespec(,'a.b')
 
 ::method testSyntax04
-  self~expectSyntax(88.922)
+  self~expectSyntax(40.4)
   x = filespec('e', 'a.b', 'x')
 
 ::method testSyntax05

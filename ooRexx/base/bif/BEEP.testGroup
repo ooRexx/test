@@ -52,15 +52,15 @@ else
    self~assertSame('', retc)
 
 ::method "test_2"
-    self~expectSyntax(88.901)
+    self~expectSyntax(40.3)
     retc = beep()
 
 ::method "test_3"
-    self~expectSyntax(88.901)
+    self~expectSyntax(40.5)
     retc = beep( , 1)
 
 ::method "test_4"
-    self~expectSyntax(88.901)
+    self~expectSyntax(40.3)
     retc = beep(38, )
 
 ::method "test_5"
@@ -68,7 +68,7 @@ else
   self~assertSame("", retc)
 
 ::method "test_6"
-    self~expectSyntax(88.907);
+    self~expectSyntax(40.927)
     retc = beep(36, 1)
 
 ::method "test_7"
@@ -76,23 +76,28 @@ else
   self~assertSame("", retc)
 
 ::method "test_8"
-    self~expectSyntax(88.907)
+    self~expectSyntax(40.927)
     retc = beep(32768, 1)
 
--- bug #2009: an argument that is not a whole number is reported by name, as
--- "must be a whole number", and not with the range of a C whole number;
--- a whole number out of range, however large, gets BEEP's own range
+-- bug #2009: an argument that is not a whole number is reported as "must
+-- be a whole number", with BEEP's own name and the argument's position,
+-- and a whole number out of range gets BEEP's range; since BEEP is a
+-- built-in function, these are 40.12 and 40.927, as for any other one
 ::method test_not_a_whole_number
-    self~assertBeepError(88.903, "frequency", '"*"')
-    self~assertBeepError(88.903, "frequency", '"*", 1')
-    self~assertBeepError(88.903, "frequency", '440.5, 1')
-    self~assertBeepError(88.903, "duration", '440, "x"')
-    self~assertBeepError(88.903, "duration", '440, 0.5')
-    self~assertBeepError(88.907, "frequency", '1E30, 1')
-    self~assertBeepError(88.901, 2, '440')
+    self~assertBeepError(40.3,   2, '"*"')
+    self~assertBeepError(40.12,  1, '"*", 1')
+    self~assertBeepError(40.12,  1, '440.5, 1')
+    self~assertBeepError(40.12,  2, '440, "x"')
+    self~assertBeepError(40.12,  2, '440, 0.5')
+    self~assertBeepError(40.12,  1, '1E30, 1')
+    self~assertBeepError(40.927, 1, '36, 1')
+    self~assertBeepError(40.927, 2, '440, 60001')
+    self~assertBeepError(40.927, 2, '440, -1')
+    self~assertBeepError(40.3,   2, '440')
+    self~assertBeepError(40.4,   2, '440, 1, 1')
 
 ::method assertBeepError
-    use strict arg code, name, arguments
+    use strict arg code, position, arguments
     signal on syntax
     interpret "call beep" arguments
     self~fail("BEEP" arguments "should raise" code)
@@ -100,7 +105,16 @@ else
 syntax:
     co = condition("o")
     self~assertSame(code, co~code, "BEEP" arguments)
-    self~assertSame(name, co~additional[1], "BEEP" arguments)
+    self~assertSame("BEEP", co~additional[1], "BEEP" arguments)
+    self~assertSame(position, co~additional[2], "BEEP" arguments)
+
+::method test_range_message
+    signal on syntax
+    call beep 36, 1
+    self~fail("BEEP 36, 1 should raise 40.927")
+    return
+syntax:
+    self~assertSame('BEEP argument 1 must be in the range 37 to 32767; found "36".', condition("o")~message)
 
 ::method test_beep_duration
   -- Except for Windows and Linux there is generally no frequency and
