@@ -532,6 +532,26 @@ return testResult
     end
     return
 
+-- a RAISE SYNTAX in an internal routine, caught where it was called from
+::method test_internal_routine_raise_syntax
+  out = ''
+  do
+    call raising
+    out = out 'no'
+  catch c = syntax
+    out = out 'catch' c~code
+  finally
+    out = out 'top'
+  end
+  self~assertEquals(' raising catch 93.900 top', out)
+  return
+  raising:
+    do
+      raise syntax 93.900 array ('x')
+    finally
+      out = out 'raising'
+    end
+
 -- a condition other than SYNTAX, raised in an internal routine
 ::method test_internal_routine_novalue
   out = ''

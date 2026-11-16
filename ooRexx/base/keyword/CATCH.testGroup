@@ -301,6 +301,33 @@ divide:
   x = 1/0
   return
 
+-- so is a RAISE SYNTAX in an internal routine (a RAISE with no RETURN
+-- raises the error at the level of the method), at any depth
+::method test_internal_routine_raise_syntax
+  do
+    call raising
+  catch c = syntax
+    out = 'caught' c~code
+  end
+  self~assertEquals('caught 93.900', out)
+  return
+raising:
+  raise syntax 93.900 array ('x')
+
+::method test_internal_routine_raise_syntax_nested
+  do
+    call raisingOuter
+  catch c = syntax
+    out = 'caught' c~code
+  end
+  self~assertEquals('caught 42.3', out)
+  return
+raisingOuter:
+  call raisingInner
+  return
+raisingInner:
+  raise syntax 42.3
+
 -- a trap of the internal routine itself wins
 ::method test_internal_routine_trap
   do
