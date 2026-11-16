@@ -418,6 +418,116 @@ routineTrap:
   out = 'trap'
   return
 
+-- the CATCH clauses of the code further out are found however many internal
+-- routines there are in between, with blocks or not (each level used to
+-- look at every level further out, and the unwind of an uncaught condition
+-- through N levels cost O(N^2))
+::method test_internal_routine_deep
+  n = 0
+  do
+    call deep 300
+  catch syntax
+    out = 'caught' n
+  end
+  self~assertEquals('caught 300', out)
+  return
+deep:
+  n += 1
+  if arg(1) > 1 then call deep arg(1) - 1
+  x = 1/0
+  return
+
+-- the same, with a block that catches something else on every level
+::method test_internal_routine_deep_other_blocks
+  n = 0
+  do
+    call deepBlocks 300
+  catch syntax
+    out = 'caught' n
+  end
+  self~assertEquals('caught 300', out)
+  return
+deepBlocks:
+  n += 1
+  do
+    if arg(1) > 1 then call deepBlocks arg(1) - 1
+    x = 1/0
+  catch notready
+    out = 'notready'
+  end
+  return
+
+-- the innermost block that catches wins, with levels without blocks and
+-- levels whose blocks catch something else in between
+::method test_internal_routine_innermost_far
+  do
+    call level1
+  catch syntax
+    out = 'outer'
+  end
+  self~assertEquals('level1', out)
+  return
+level1:
+  do
+    call level2
+  catch syntax
+    out = 'level1'
+  end
+  return
+level2:
+  do
+    call level3
+  catch notready
+    out = 'level2'
+  end
+  return
+level3:
+  call level4
+  return
+level4:
+  x = 1/0
+  return
+
+-- a block whose CATCH clause is running does not catch, even if the
+-- condition is raised several internal routines further in
+::method test_internal_routine_in_clause_far
+  out = ''
+  do
+    do
+      x = 1/0
+    catch syntax
+      out = out 'inner'
+      call again1
+    end
+  catch syntax
+    out = out 'outer'
+  end
+  self~assertEquals(' inner outer', out)
+  return
+again1:
+  call again2
+  return
+again2:
+  y = 1/0
+  return
+
+-- an INTERPRET in an internal routine: the blocks of the code that runs the
+-- routine catch
+::method test_internal_routine_interpret_far
+  do
+    call interpreting
+  catch syntax
+    out = 'caught'
+  end
+  self~assertEquals('caught', out)
+  return
+interpreting:
+  call interpreting2
+  return
+interpreting2:
+  interpret 'x = 1/0'
+  return
+
 -- methods: SYNTAX propagates, NOTREADY does not
 ::method test_method_syntax
   do
