@@ -408,6 +408,16 @@ return erg
   self~expectSyntax(40.904) -- Method option must be one of "ABILMNOSUVWX9"
   a = datatype(0, "")
 
+::method test_datatype_option_null_found
+  -- the value reported as found is the null string, not a NUL character
+  do
+    a = datatype(0, "")
+    self~fail("DATATYPE(0, '') must raise 40.904")
+  catch co = syntax
+    self~assertEquals(40.904, co~code)
+    self~assertEquals("", co~additional~lastItem)
+  end
+
 ::method test_datatype_internal
   -- numbers up to 9 digits on 32-bit resp. 18 digits on 64-bit must pass
   numeric digits .RexxInfo~internalDigits

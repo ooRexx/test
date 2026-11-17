@@ -401,6 +401,16 @@ return erg
   self~expectSyntax(93.915) -- Method option must be one of "ABILMNOSUVWX9"
   0~dataType("")
 
+::method test_datatype_option_null_found
+  -- the value reported as found is the null string, not a NUL character
+  do
+    0~dataType("")
+    self~fail("0~dataType('') must raise 93.915")
+  catch co = syntax
+    self~assertEquals(93.915, co~code)
+    self~assertEquals("", co~additional~lastItem)
+  end
+
 ::method test_datatype_option_nil
   self~expectSyntax(88.909) -- Argument .. must have a string value
   0~dataType(.nil)
