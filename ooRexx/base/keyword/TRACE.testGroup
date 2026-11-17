@@ -1174,33 +1174,103 @@ message name isn't traced
 
 ------
 ::method test_trace_label_with_forward
-
+  -- the programs use REPLY, so methods go on running on other threads, and
+  -- how their trace lines interleave with the caller's depends on timing:
+  -- the trace is collected as TraceObjects (each knows its thread), the
+  -- test waits until every line has arrived, and compares the caller's
+  -- thread line by line; each other thread must have traced one or more of
+  -- the other expected blocks, whole and one after another (a thread can be
+  -- reused), and every block must have been traced once
   results=42, "42 42", 42
   do counter c1 name over "test_forwarded1.rex", "test_forwarded2.rex", "test_forwarded3.rex"
-     expected = .resources~send(name"_expected")   -- get array of expected tracelines (without package name)
-     as       = .ArrayStream~new                   -- create an array stream to capture .traceOutput
+     expected = expected_blocks(.resources~send(name"_expected"))  -- an array of blocks of lines, the caller's first
+     expCount = 0
+     do lines over expected
+        expCount += lines~items
+     end
+     as       = .ArrayStream~new                   -- keep the trace off the console
      t        = .TraceOutput~destination(as)       -- capture .traceOutput
+     collected = .array~new                        -- the TraceObjects
+     oldCollector = .TraceObject~collector
+     .TraceObject~collector = collected
      r        = .routine~new(name, .resources~send(name))
      res      = r~call
+     actual   = wait_for_trace(collected, expCount, 5)   -- an array of lines per thread, in order of appearance
+     .TraceObject~collector = oldCollector
+     .TraceOutput~destination    -- remove destination object
      expRes=results[c1]
      self~assertSame(expRes, res, 'test "'name'": result must be "'expRes'"')
-     actual = filter_actual(as)
-     if expected~items <> actual~items then
-        self~assertFail('test "'name'": actual ('actual~items" lines) and expected ("expected~items" lines) trace output have different line counts")
-     do counter c2 exp over expected
-        self~assertTrue(actual[c2]~startsWith(exp), 'test "'name'" (index #'c2'): "'actual[c2]'" does not start with: "'exp'"')
+     -- the caller's thread, line by line
+     if expected[1]~items <> actual[1]~items then
+        self~assertFail('test "'name'": actual ('actual[1]~items" lines) and expected ("expected[1]~items" lines) trace output of the caller's thread have different line counts")
+     do counter c2 exp over expected[1]
+        self~assertTrue(actual[1][c2]~startsWith(exp), 'test "'name'" (index #'c2'): "'actual[1][c2]'" does not start with: "'exp'"')
      end
-     .TraceOutput~destination    -- remove destination object
+     -- the other threads: whole blocks, each one once
+     used = .set~new
+     do th = 2 to actual~items
+        lines = actual[th]
+        pos = 1
+        do while pos <= lines~items
+           found = 0
+           do b = 2 to expected~items while found = 0
+              if \used~hasIndex(b), block_at(expected[b], lines, pos) then found = b
+           end
+           if found = 0 then leave
+           used~put(found)
+           pos += expected[found]~items
+        end
+        if pos <= lines~items then
+           self~assertFail('test "'name'": "'lines[pos]'" on another thread does not start any expected block')
+     end
+     do b = 2 to expected~items
+        self~assertTrue(used~hasIndex(b), 'test "'name'": no thread traced the' expected[b]~items 'lines starting with "'expected[b][1]~strip'"')
+     end
   end
   return
 
-filter_actual: procedure      -- returns an array which does not have "Routine" traces
-  use strict arg actual
+expected_blocks: procedure  -- the expected lines; a line starting with "--" starts another block
+  use strict arg lines
+  threads = .array~of(.array~new)
+  do line over lines
+     if line~strip~startsWith("--") then threads~append(.array~new)
+     else threads~lastItem~append(line)
+  end
+  return threads
+
+wait_for_trace: procedure      -- waits up to timeout seconds for count trace lines; returns them by thread
+  use strict arg collected, count, timeout
+  do timeout * 100
+     if trace_lines(collected~makeArray)~items >= count then leave
+     call SysSleep 0.01
+  end
+  threads = .array~new         -- the lines of each thread, in order of the thread's first line
+  index   = .table~new         -- thread -> its array of lines
+  do o over trace_lines(collected~makeArray)
+     thread = o["THREAD"]
+     if \index~hasIndex(thread) then do
+        index[thread] = .array~new
+        threads~append(index[thread])
+     end
+     index[thread]~append(o["TRACELINE"])
+  end
+  return threads
+
+trace_lines: procedure         -- the TraceObjects that are not "Routine" traces
+  use strict arg objects
   arr=.array~new
-  do val over actual
-     if word(val,2)<>"Routine" then arr~append(val)
+  do o over objects
+     if word(o["TRACELINE"],2)<>"Routine" then arr~append(o)
   end
   return arr
+
+block_at: procedure            -- do the lines at pos start with the lines of the block?
+  use strict arg block, lines, pos
+  if pos + block~items - 1 > lines~items then return .false
+  do counter c exp over block
+     if \lines[pos + c - 1]~startsWith(exp) then return .false
+  end
+  return .true
 
   -----------------------------------------------------------------
   ::RESOURCE test_forwarded1.rex END "  ::end"
@@ -1308,10 +1378,12 @@ filter_actual: procedure      -- returns an array which does not have "Routine" 
        >I> Method "ONETWO" with scope "TEST" in package
        <I< Method "ONETWO" with scope "TEST" in package
        <I< Method "ONE" with scope "TEST" in package
-       >I> Method "ONETWO" with scope "TEST" in package
-       <I< Method "ONETWO" with scope "TEST" in package
        >I> Method "THREE" with scope "TEST" in package
        <I< Method "THREE" with scope "TEST" in package
+     -- the method ONETWO goes on running after its REPLY
+       >I> Method "ONETWO" with scope "TEST" in package
+       <I< Method "ONETWO" with scope "TEST" in package
+     -- the method THREE goes on running after its REPLY
        >I> Method "THREE" with scope "TEST" in package
        >I> Method "THREEFOUR" with scope "TEST" in package
        <I< Method "THREEFOUR" with scope "TEST" in package
