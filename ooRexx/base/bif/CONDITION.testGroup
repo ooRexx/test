@@ -64,7 +64,7 @@ else
 ::constant validObjectIndexes ( -
   "ADDITIONAL", "DESCRIPTION", "INSTRUCTION", "CONDITION", "RESULT", -
   "RC", "CODE", "ERRORTEXT", "MESSAGE", "PACKAGE", "POSITION", -
-  "PROGRAM", "STACKFRAMES", "TRACEBACK", "PROPAGATED" )
+  "PROGRAM", "STACKFRAMES", "TRACEBACK", "PROPAGATED", "THROWN" )
 
 ::constant mandatoryObjectIndexes ( -
   self~validObjectIndexes~difference( -
@@ -155,6 +155,7 @@ else
       when "CODE" then self~assertTrue(object[index]~dataType("number"))
       when "POSITION" then self~assertTrue(object[index]~dataType("whole number"))
       when "PROPAGATED" then self~assertTrue(object[index]~dataType("binary"))
+      when "THROWN" then self~assertTrue(object[index]~dataType("binary"))
       when "STACKFRAMES" then self~assertIsA(object[index], .List)
       when "TRACEBACK" then self~assertIsA(object[index], .List)
       otherwise nop
@@ -285,6 +286,7 @@ else
       when "CODE" then self~assertTrue(object[index]~dataType("number"))
       when "POSITION" then self~assertTrue(object[index]~dataType("whole number"))
       when "PROPAGATED" then self~assertTrue(object[index]~dataType("binary"))
+      when "THROWN" then self~assertTrue(object[index]~dataType("binary"))
       when "STACKFRAMES" then self~assertIsA(object[index], .List)
       when "TRACEBACK" then self~assertIsA(object[index], .List)
       otherwise nop
@@ -464,6 +466,7 @@ else
       when "CODE" then self~assertTrue(object[index]~dataType("number"))
       when "POSITION" then self~assertTrue(object[index]~dataType("whole number"))
       when "PROPAGATED" then self~assertTrue(object[index]~dataType("binary"))
+      when "THROWN" then self~assertTrue(object[index]~dataType("binary"))
       when "STACKFRAMES" then self~assertIsA(object[index], .List)
       when "TRACEBACK" then self~assertIsA(object[index], .List)
       otherwise nop
