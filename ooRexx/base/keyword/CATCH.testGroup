@@ -1338,9 +1338,11 @@ errorHandler:
 novalueRaised:
   self~fail("NOVALUE raised")
 
-::method test_code_syntax_compound
+::method test_code_syntax_compound_1
   self~assertSyntaxError(35.1, .array~of("do", "nop", "catch syntax a.b", "end"))
+::method test_code_syntax_compound_2
   self~assertSyntaxError(35.1, .array~of("do", "nop", "catch syntax a.", "end"))
+::method test_code_syntax_compound_3
   self~assertSyntaxError(35.1, .array~of("do", "nop", "catch syntax .nil", "end"))
 
 ::method test_code_syntax_expression

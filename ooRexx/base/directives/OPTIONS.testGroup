@@ -108,8 +108,9 @@ return testResult
   self~assertSyntaxError(20.925, "::options form")
 
 -- 25.938, not 25.11, which names the NUMERIC instruction (bug #1966)
-::method test_bad_form
+::method test_bad_form_1
   self~assertSyntaxError(25.938, "::options form artistic")
+::method test_bad_form_2
   self~assertSyntaxError(25.938, "::options form 1")
 
 ::method test_missing_fuzz
@@ -453,9 +454,10 @@ return testResult
 
 -- OPTIONS NOVALUE tests
 
-::method test_novalue_syntax_simple
+::method test_novalue_syntax_simple_1
   self~assertRuntimeError(98.986, ("return abc", "::options novalue syntax"))
-  -- NOVALUE ERROR is deprecated, but still supported
+-- NOVALUE ERROR is deprecated, but still supported
+::method test_novalue_syntax_simple_2
   self~assertRuntimeError(98.986, ("return abc", "::options novalue error"))
 
 ::method test_novalue_syntax_compound

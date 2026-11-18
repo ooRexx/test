@@ -61,22 +61,33 @@ return testResult
 -- Syntax
 -- ---------------------------------------------------------------------------
 
-::method test_parse_errors
+::method test_parse_errors_1
   self~assertSyntaxError(20.937, "throw")
+::method test_parse_errors_2
   self~assertSyntaxError(20.937, "throw 'user'")
+::method test_parse_errors_3
   self~assertSyntaxError(25.940, "throw foo")
+::method test_parse_errors_4
   self~assertSyntaxError(25.940, "throw any")
-  self~assertSyntaxError(20.904, "throw user")
+::method test_parse_errors_5
+  self~assertSyntaxError(20.915, "throw user")
+::method test_parse_errors_6
   self~assertSyntaxError(25.941, "throw user x foo")
+::method test_parse_errors_7
   self~assertSyntaxError(35.938, "throw user x description")
+::method test_parse_errors_8
   self~assertSyntaxError(35.939, "throw user x additional")
-  self~assertSyntaxError(25.928, "throw user x additional 1 array (2)")
+::method test_parse_errors_9
+  self~assertSyntaxError(25.909, "throw user x additional 1 array (2)")
 
 -- a thrown condition ends every level it leaves: no RETURN, no EXIT
-::method test_no_return_exit
+::method test_no_return_exit_1
   self~assertSyntaxError(25.941, "throw user x return")
+::method test_no_return_exit_2
   self~assertSyntaxError(25.941, "throw user x return 1")
+::method test_no_return_exit_3
   self~assertSyntaxError(25.941, "throw user x exit")
+::method test_no_return_exit_4
   self~assertSyntaxError(25.941, "throw propagate exit 1")
 
 -- THROW is a keyword instruction, but not a reserved word

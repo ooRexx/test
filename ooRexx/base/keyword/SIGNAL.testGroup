@@ -250,8 +250,10 @@ else
   self~runDynamicSource(("signal off novalue; return a; ::options novalue syntax"))
   self~runDynamicSource(("signal off novalue; return a; ::options all syntax"))
 
-  -- but these two should raise Error 98.986:  Reference to unassigned variable
+-- but these two should raise Error 98.986:  Reference to unassigned variable
+::method test_bug_1664_1
   self~assertRuntimeError(98.986, ("signal off lostdigits; a = a; ::options novalue syntax"))
+::method test_bug_1664_2
   self~assertRuntimeError(98.986, ("signal off lostdigits; a = a; ::options all syntax"))
 
 -- [bugs:#1877] SYNTAX error raised on next clause only

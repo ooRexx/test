@@ -52,26 +52,43 @@ return testResult
 
 ::class "CALL.testGroup" subclass ooTestCase public
 
-::method test_invalid
+::method test_invalid_1
   self~assertSyntaxError(19.2, "call") -- String or symbol expected after CALL keyword
+::method test_invalid_2
   self~assertSyntaxError(19.2, "call +")
+::method test_invalid_3
   self~assertSyntaxError(36.901, "call (") -- Left parenthesis .. requires a corresponding right parenthesis
+::method test_invalid_4
   self~assertSyntaxError(35.932, "call ()") -- Missing expression for calculated CALL name
 
+::method test_invalid_5
   self~assertSyntaxError(20.911, "call on") -- Symbol expected after ON keyword
+::method test_invalid_6
   self~assertSyntaxError(20.911, "call on ''")
-  self~assertSyntaxError(20.911, "call off") -- Symbol expected after OFF keyword
-  self~assertSyntaxError(20.911, "call off 'ERROR'")
+::method test_invalid_7
+  self~assertSyntaxError(20.912, "call off") -- Symbol expected after OFF keyword
+::method test_invalid_8
+  self~assertSyntaxError(20.912, "call off 'ERROR'")
+::method test_invalid_9
   self~assertSyntaxError(25.1, "call on lostdigits") -- CALL ON must be followed by one of the keywords ERROR, FAILURE, HALT, NOTREADY, USER, or ANY
+::method test_invalid_10
   self~assertSyntaxError(25.914, "call on any all") -- CALL ON condition must be followed by the keyword NAME
+::method test_invalid_11
   self~assertSyntaxError(21.904, "call off error on") -- Data must not follow the condition name
+::method test_invalid_12
   self~assertSyntaxError(21.904, "call off notready name n") -- Data must not follow the condition name
+::method test_invalid_13
   self~assertSyntaxError(19.3, "call on halt name") -- String or symbol expected after NAME keyword
+::method test_invalid_14
   self~assertSyntaxError(19.3, "call on any name /") -- String or symbol expected after NAME keyword
 
+::method test_invalid_15
   self~assertSyntaxError(20.915, "call on user") -- Symbol expected after USER keyword
+::method test_invalid_16
   self~assertSyntaxError(20.915, "call on user ''") -- Symbol expected after USER keyword
+::method test_invalid_17
   self~assertSyntaxError(20.915, "call off user 'cond'") -- Symbol expected after USER keyword
+::method test_invalid_18
   self~assertSyntaxError(19.3, "call on user cond name") -- String or symbol expected after NAME keyword
 
 -- CALL targets
