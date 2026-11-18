@@ -101,6 +101,7 @@
 ::routine TestAddCommandEnvironment PUBLIC EXTERNAL "LIBRARY orxfunction"
 ::routine TestNestedSetCallerVariable PUBLIC EXTERNAL "LIBRARY orxfunction"
 
+::routine TestThrow PUBLIC EXTERNAL "LIBRARY orxfunction TestThrow"
 ::routine TestRaiseException0 EXTERNAL "LIBRARY orxfunction TestRaiseException0"
 ::routine TestRaiseException1 EXTERNAL "LIBRARY orxfunction TestRaiseException1"
 ::routine TestRaiseException2 EXTERNAL "LIBRARY orxfunction TestRaiseException2"

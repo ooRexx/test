@@ -287,6 +287,7 @@
 ::method TestThrowException1            EXTERNAL "LIBRARY orxmethod"
 ::method TestThrowException2            EXTERNAL "LIBRARY orxmethod"
 ::method TestThrowCondition             EXTERNAL "LIBRARY orxmethod"
+::method TestThrow                      EXTERNAL "LIBRARY orxmethod"
 ::method TestGetObjectVariableOrNil     EXTERNAL "LIBRARY orxmethod"
 
 ::method TestSendMessageScoped          EXTERNAL "LIBRARY orxmethod"
