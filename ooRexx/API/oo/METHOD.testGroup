@@ -3769,6 +3769,19 @@ throw_callOn:
   self~assertSame("Error 4.1:  Program interrupted with USER NOBODY condition.", output~lastItem, output~makeString)
   self~assertFalse(theRC = 0)
 
+-- with a description: error 4.901, which says it
+::method TestThrow07
+  source = .array~of( -
+    "call r", -
+    "::routine r", -
+    "  call TestThrow 'USER NOBODY', , 'from native code'", -
+    "::routine TestThrow external 'LIBRARY orxfunction TestThrow'")
+  output = .array~new
+  program = .TemporaryTestFile~new(self, "api_throw_uncaught_desc.tmp.rex")~create(source)
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame("Error 4.901:  Program interrupted with USER NOBODY condition: from native code.", output~lastItem, output~makeString)
+  self~assertFalse(theRC = 0)
+
 -- bad arguments: a 93.900 error in the native method, raised as an error,
 -- not thrown
 ::method TestThrow06
