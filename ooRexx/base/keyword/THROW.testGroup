@@ -466,13 +466,18 @@ trapped:
   self~assertTrue(output~hasItem("hasError 1 1"), output~makeString)
   self~assertSame("caught 1", output~lastItem)
 
+-- after REPLY the method waits for the caller's SAY: the two run at once,
+-- and nothing else fixes which writes first
 ::method test_reply
   source = .array~of( -
-    "say .t~new~m", -
-    "call syssleep 0.2", -
+    "sem = .EventSemaphore~new", -
+    "say .t~new~m(sem)", -
+    "sem~post", -
     "::class t", -
     "::method m", -
+    "  use arg sem", -
     "  reply 'replied'", -
+    "  sem~wait", -
     "  do", -
     "    throw user late", -
     "  catch user late", -
@@ -539,11 +544,14 @@ trapped:
 
 ::method test_uncaught_description_reply
   source = .array~of( -
-    "say .t~new~m", -
-    "call syssleep 0.2", -
+    "sem = .EventSemaphore~new", -
+    "say .t~new~m(sem)", -
+    "sem~post", -
     "::class t", -
     "::method m", -
+    "  use arg sem", -
     "  reply 'replied'", -
+    "  sem~wait", -
     "  throw user later description 'after reply'")
   output = self~runChild("throw_uncaught_reply.tmp.rex", source)
   self~assertSame("replied", output[1])
