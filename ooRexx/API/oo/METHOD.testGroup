@@ -3551,6 +3551,17 @@ handler:
   self~assertTrue(c~errortext \== "")
   self~assertTrue(c~message~pos("HAND") > 0)
 
+-- a hand-made SYNTAX condition with a CODE that does not exist: 98.941,
+-- with the CODE as given, not the internal number (93009)
+::method testRaiseConditionObjectUnknownCode
+  tester = .METHODTester~new
+  d = .directory~new
+  d~condition = "SYNTAX"
+  d~code = "93.9"
+  c = tester~TestRaiseConditionObjectX(d)
+  self~assertSame(98.941, c~code)
+  self~assertTrue(c~message~pos('found "93.9".') > 0, c~message)
+
 ::method testRaiseConditionObjectHaltNomethod
   -- as with RAISE, an untrapped HALT or NOMETHOD is an error
   tester = .METHODTester~new

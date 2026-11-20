@@ -462,6 +462,22 @@ syntax:
   interpret "raise novalue additional (a) array (one, two, three)"
 
 
+-- an error number of the right form that does not exist is 98.941, and the
+-- message shows it as a CODE ("93.9"), not as the internal number (93009)
+::method test_RAISE_SYNTAX_unknown_code
+  codes = .array~of("93.9", "93.90", "40.999", "6.123")
+  do code over codes
+    do
+      raise syntax (code)
+      self~fail("no error for" code)
+    catch c = syntax
+      self~assertSame(98.941, c~code, code)
+      self~assertSame("Unknown error number specified on RAISE SYNTAX; found" '"'code'".', c~message, code)
+      self~assertSame(code, c~additional[1], code)
+    end
+  end
+
+
 ::method "test_RAISE_USER"
   self~expectCondition("USER RGF")
   raise UseR rGf

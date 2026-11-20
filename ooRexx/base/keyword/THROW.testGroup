@@ -372,6 +372,17 @@ trapped:
     self~assertTrue(c~thrown)
   end
 
+-- an error number that does not exist: 98.941, shown as a CODE (93.9, not 93009)
+::method test_throw_syntax_unknown_code
+  do
+    throw syntax 93.9
+    self~fail("no error for 93.9")
+  catch c = syntax
+    self~assertSame(98.941, c~code)
+    self~assertTrue(c~message~pos('found "93.9".') > 0, c~message)
+    self~assertFalse(c~thrown)
+  end
+
 -- a message object that sends the message keeps the thrown condition, as it
 -- keeps a SYNTAX error
 ::method test_send_has_error
