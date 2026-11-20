@@ -212,6 +212,8 @@
 ::method TestRaiseCondition EXTERNAL "LIBRARY orxmethod TestRaiseCondition"
 ::method TestRaiseConditionObject EXTERNAL "LIBRARY orxmethod TestRaiseConditionObject"
 ::method TestCallRoutineAndReraise EXTERNAL "LIBRARY orxmethod TestCallRoutineAndReraise"
+::method TestThrowObject EXTERNAL "LIBRARY orxmethod TestThrowObject"
+::method TestCallRoutineAndRethrow EXTERNAL "LIBRARY orxmethod TestCallRoutineAndRethrow"
 ::method TestInterpreterVersion EXTERNAL "LIBRARY orxmethod TestInterpreterVersion"
 ::method TestLanguageLevel EXTERNAL "LIBRARY orxmethod TestLanguageLevel"
 ::method TestNewStringFromAsciiz EXTERNAL "LIBRARY orxmethod TestNewStringFromAsciiz"
@@ -329,6 +331,15 @@
   signal on syntax name trapped
   signal on any name trapped
   forward message("TestCallRoutineAndReraise") continue
+  return .nil
+
+  trapped:
+     return condition('o')
+
+::method TestThrowObjectX
+  signal on syntax name trapped
+  signal on any name trapped
+  forward message("TestThrowObject") continue
   return .nil
 
   trapped:
