@@ -2009,6 +2009,43 @@ trapped:
     self~assertFalse(c~thrown)
   end
 
+-- a one-word name with blanks around it is thrown without them, as a USER
+-- name is: CATCH and SIGNAL ON catch it, and the RC checks see the name
+::method TestThrowRoutine03
+  do
+    call TestThrow " novalue "
+    self~fail("not thrown")
+  catch c = novalue
+    self~assertSame("NOVALUE", c~condition)
+    self~assertTrue(c~thrown)
+  end
+  do
+    call TestThrow " error ", 7
+    self~fail("not thrown")
+  catch c = error
+    self~assertSame("ERROR", c~condition)
+    self~assertSame(7, c~rc)
+  end
+  do
+    call TestThrow " syntax ", 40.1
+    self~fail("not thrown")
+  catch c = syntax
+    self~assertSame("SYNTAX", c~condition)
+    self~assertSame(40.1, c~code)
+    self~assertTrue(c~thrown)
+  end
+  do
+    call TestThrow " user   boom "
+    self~fail("not thrown")
+  catch c = user boom
+    self~assertSame("USER BOOM", c~condition)
+  end
+  signal on notReady name trapped
+  call TestThrow " notready "
+  self~fail("not thrown")
+trapped:
+  self~assertSame("NOTREADY", condition("C"))
+
 ::method TestRaiseException001
   c = self~RaiseException0X(3000)
   self~assertSame(3, c~rc)
