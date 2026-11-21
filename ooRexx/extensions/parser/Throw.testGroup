@@ -60,6 +60,8 @@
 /* 20261119         test_description: no final period in the DESCRIPTION      */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20261121         test_description: the report says "running NAME line N",  */
+/*                  as ooRexx                                                 */
 /*                                                                            */
 /******************************************************************************/
 
@@ -296,4 +298,7 @@ Else
     self~assertEquals( expected, e~string )
     self~assertEquals( 'Error 35.1:  Incorrect expression detected at "(".', -
       e~report~lastItem )
+    -- The major message, as ooRexx: "running NAME line N"
+    self~assertEquals( 'Error 35 running x.rex line 1:  Invalid expression.', -
+      e~report[2] )
   End

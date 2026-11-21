@@ -76,6 +76,9 @@
 /* folder, never a file in the repository.                                   */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20261121         Rexx.Parser~new with a file that does not exist, or that  */
+/*                  is a directory: SYNTAX 3.1, as Routine~newFile. With      */
+/*                  .Nil as source and options: the same as omitted           */
 /*                                                                            */
 /******************************************************************************/
 
@@ -191,3 +194,36 @@ Else
   Catch co = Syntax
     self~assertEquals("13", "", "Expected SYNTAX 13, got" co~code)
   End
+
+/******************************************************************************/
+/* Rexx.Parser~new with a name and no source: the name is a file, and a file  */
+/* that cannot be read is SYNTAX 3.1, as in Routine~newFile (it used to be    */
+/* parsed as an empty program). .Nil as source and options is the same as    */
+/* omitting them.                                                             */
+/******************************************************************************/
+
+::Method test_parser_file_not_found
+  name = "rexx-parser-lps-test-does-not-exist-" || Random(1,999999) || ".rex"
+  Do
+   .Rexx.Parser~new(name)
+    self~assertTrue(.False, "No error for a file that does not exist")
+  Catch co = Syntax
+    self~assertEquals("3.1", co~code)
+    self~assertEquals(name, co~additional[1])
+  End
+
+::Method test_parser_file_is_a_directory
+  Do
+   .Rexx.Parser~new(.File~temporaryPath)
+    self~assertTrue(.False, "No error for a directory")
+  Catch co = Syntax
+    self~assertEquals("3.1", co~code)
+  End
+
+::Method test_parser_nil_source_and_options
+  Expose tmp
+  tmp = self~writeFile("nilopts", "Say 1"||"0a"x)
+  self~assertEquals(2, -
+   .Rexx.Parser~new(tmp~fullName, .Nil, .Nil)~package~prolog~body~instructions~items)
+  self~assertEquals(2, -
+   .Rexx.Parser~new("x.rex", "Say 1", .Nil)~package~prolog~body~instructions~items)
