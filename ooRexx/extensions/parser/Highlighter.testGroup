@@ -1,0 +1,1354 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* Highlighter.testGroup - Tests for Highlighter.cls, ANSI driver, StylePatch */
+/* =======================================================================    */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20260316    0.5  First version                                             */
+/* 20261001    0.7  EXPOSE (lst): lst is an exposed variable.                 */
+/* 20261018         startFrom: the counter starts in --rx-start              */
+/* 20261119         A syntax error in the source is the condition USER        */
+/*                  REXX.PARSER.ERROR (THROW, RFE #31), not SYNTAX:           */
+/*                  test_html_syntax_error catches it                         */
+/* 20261121         The tests of Parser.DocBook.cls (ProcessProgramListings)  */
+/*                  go to ParserDocBook.testGroup: they are a client of the   */
+/*                  highlighter (RFE #878: it goes to docs/trunk)             */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.Highlighter.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "parser/Highlighter.cls"
+::Requires "parser/StylePatch.cls"
+
+::Class Highlighter.testGroup Subclass ooTestCase Public
+
+/******************************************************************************/
+/* Helper methods                                                             */
+/******************************************************************************/
+
+::Method htmlOptions Private
+  options. = 0
+  options.mode = "HTML"
+  options.style = "dark"
+  Return options.
+
+::Method ansiOptions Private
+  options. = 0
+  options.mode = "ANSI"
+  options.style = "dark"
+  Return options.
+
+::Method docbookOptions Private
+  options. = 0
+  options.mode = "DOCBOOK"
+  options.style = "print"
+  Return options.
+
+::Method highlight Private
+  Use Arg source, options., patch = .nil
+  hl = .Highlighter~new("test", source, options.)
+  If patch == .nil Then
+    result = hl~parse
+  Else
+    result = hl~parse(patch)
+  Return result~makeString('L', "0A"x)
+
+/******************************************************************************/
+/* HTML: basic highlighting                                                   */
+/******************************************************************************/
+
+::Method test_html_basic_returns_array
+  options. = self~htmlOptions
+  source = .Array~of('Say "Hello"')
+  hl = .Highlighter~new("test", source, options.)
+  result = hl~parse
+  self~assertTrue(result~isA(.Array), -
+    "HTML basic: returns an array")
+
+::Method test_html_basic_highlight_div
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "HTML basic: contains highlight div with dark style")
+
+::Method test_html_basic_pre_code
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('<pre><code') > 0, -
+    "HTML basic: contains pre/code tags")
+
+::Method test_html_basic_keyword
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('rx-kw') > 0, -
+    "HTML basic: Say is highlighted as keyword")
+
+::Method test_html_basic_string
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('rx-str') > 0, -
+    "HTML basic: string is highlighted")
+
+/******************************************************************************/
+/* HTML: light style                                                          */
+/******************************************************************************/
+
+::Method test_html_light_style
+  options. = self~htmlOptions
+  options.style = "light"
+  flat = self~highlight(.Array~of('Nop'), options.)
+  self~assertTrue(flat~caselessPos('highlight-rexx-light') > 0, -
+    "HTML light: contains highlight div with light style")
+
+::Method test_html_light_no_dark
+  options. = self~htmlOptions
+  options.style = "light"
+  flat = self~highlight(.Array~of('Nop'), options.)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') == 0, -
+    "HTML light: does not contain dark style")
+
+/******************************************************************************/
+/* HTML: custom classprefix                                                   */
+/******************************************************************************/
+
+::Method test_html_classprefix_applied
+  options. = self~htmlOptions
+  options.classprefix = "my-"
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('my-kw') > 0, -
+    "HTML classprefix: custom prefix applied to keyword")
+
+::Method test_html_classprefix_no_default
+  options. = self~htmlOptions
+  options.classprefix = "my-"
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('rx-kw') == 0, -
+    "HTML classprefix: default prefix not present")
+
+/******************************************************************************/
+/* HTML: operator group vs full                                               */
+/******************************************************************************/
+
+::Method test_html_operator_group_has_rxop
+  options. = self~htmlOptions
+  options.operator = "group"
+  flat = self~highlight(.Array~of('x = 1 + 2'), options.)
+  self~assertTrue(flat~caselessPos('rx-op') > 0, -
+    "HTML operator=group: contains rx-op")
+
+::Method test_html_operator_group_no_rxadd
+  options. = self~htmlOptions
+  options.operator = "group"
+  flat = self~highlight(.Array~of('x = 1 + 2'), options.)
+  self~assertTrue(flat~caselessPos('rx-add') == 0, -
+    "HTML operator=group: does not contain rx-add")
+
+::Method test_html_operator_full_has_rxop
+  options. = self~htmlOptions
+  options.operator = "full"
+  flat = self~highlight(.Array~of('x = 1 + 2'), options.)
+  self~assertTrue(flat~caselessPos('rx-op') > 0, -
+    "HTML operator=full: contains generic rx-op")
+
+::Method test_html_operator_full_has_rxadd
+  options. = self~htmlOptions
+  options.operator = "full"
+  flat = self~highlight(.Array~of('x = 1 + 2'), options.)
+  self~assertTrue(flat~caselessPos('rx-add') > 0, -
+    "HTML operator=full: contains detailed rx-add")
+
+/******************************************************************************/
+/* HTML: constant group vs full                                               */
+/******************************************************************************/
+
+::Method test_html_constant_group_has_rxconst
+  options. = self~htmlOptions
+  options.constant = "group"
+  flat = self~highlight(.Array~of('Call Exit'), options.)
+  self~assertTrue(flat~caselessPos('rx-const') > 0, -
+    "HTML constant=group: contains rx-const")
+
+::Method test_html_constant_group_no_detail
+  options. = self~htmlOptions
+  options.constant = "group"
+  flat = self~highlight(.Array~of('Call Exit'), options.)
+  self~assertTrue(flat~caselessPos('rx-ext-proc') == 0, -
+    "HTML constant=group: does not contain detailed class")
+
+::Method test_html_constant_full_has_rxconst
+  options. = self~htmlOptions
+  options.constant = "full"
+  flat = self~highlight(.Array~of('Call Exit'), options.)
+  self~assertTrue(flat~caselessPos('rx-const') > 0, -
+    "HTML constant=full: contains generic rx-const")
+
+::Method test_html_constant_full_has_detail
+  options. = self~htmlOptions
+  options.constant = "full"
+  flat = self~highlight(.Array~of('Call Exit'), options.)
+  self~assertTrue(flat~caselessPos('rx-ext-proc') > 0, -
+    "HTML constant=full: contains detailed rx-ext-proc")
+
+/******************************************************************************/
+/* HTML: numberLines + startFrom                                              */
+/******************************************************************************/
+
+::Method test_html_numberlines_class
+  options. = self~htmlOptions
+  options.numberLines = .True
+  options.startFrom = 10
+  flat = self~highlight(.Array~of('Say 1', 'Say 2', 'Say 3'), options.)
+  self~assertTrue(flat~caselessPos('rx-numbered') > 0, -
+    "HTML numberLines: pre has rx-numbered class")
+
+/* The line number is generated by a CSS counter, so what the driver emits is */
+/* the counter seed (startFrom - 1) plus, per line, an anchor whose id ends   */
+/* in that line's number. Both are checked: the seed decides where numbering  */
+/* starts, the ids decide where each line links to.                          */
+
+::Method test_html_startfrom_first
+  options. = self~htmlOptions
+  options.numberLines = .True
+  options.startFrom = 10
+  flat = self~highlight(.Array~of('Say 1', 'Say 2', 'Say 3'), options.)
+  self~assertTrue(flat~caselessPos('--rx-start: 9;') > 0, -
+    "HTML startFrom: line counter is seeded at 9, so the first line is 10")
+  self~assertTrue(flat~caselessPos('-10"><a href="#') > 0, -
+    "HTML startFrom: first line anchor is line 10")
+
+::Method test_html_startfrom_third
+  options. = self~htmlOptions
+  options.numberLines = .True
+  options.startFrom = 10
+  flat = self~highlight(.Array~of('Say 1', 'Say 2', 'Say 3'), options.)
+  self~assertTrue(flat~caselessPos('-12"><a href="#') > 0, -
+    "HTML startFrom: third line anchor is line 12")
+
+/******************************************************************************/
+/* HTML: docComments detailed vs block                                        */
+/******************************************************************************/
+
+::Method test_html_doccomments_detailed_armature
+  options. = self~htmlOptions
+  options.docComments = "detailed"
+  flat = self~highlight(.Array~of('---', '--- A doc comment', '---'), options.)
+  self~assertTrue(flat~caselessPos('rx-doc-comment-armature') > 0, -
+    "HTML docComments=detailed: contains armature sub-element")
+
+::Method test_html_doccomments_detailed_summary
+  options. = self~htmlOptions
+  options.docComments = "detailed"
+  flat = self~highlight(.Array~of('---', '--- A doc comment', '---'), options.)
+  self~assertTrue(flat~caselessPos('rx-doc-comment-summary') > 0, -
+    "HTML docComments=detailed: contains summary sub-element")
+
+::Method test_html_doccomments_block_class
+  options. = self~htmlOptions
+  options.docComments = "block"
+  flat = self~highlight(.Array~of('---', '--- A doc comment', '---'), options.)
+  self~assertTrue(flat~caselessPos('rx-doc-comment-markdown') > 0, -
+    "HTML docComments=block: contains doc-comment class")
+
+::Method test_html_doccomments_block_no_armature
+  options. = self~htmlOptions
+  options.docComments = "block"
+  flat = self~highlight(.Array~of('---', '--- A doc comment', '---'), options.)
+  self~assertTrue(flat~caselessPos('rx-doc-comment-armature') == 0, -
+    "HTML docComments=block: no armature sub-element")
+
+/******************************************************************************/
+/* HTML: multi-line comment                                                   */
+/******************************************************************************/
+
+::Method test_html_multiline_comment_class
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('/* line 1', '   line 2 */'), options.)
+  self~assertTrue(flat~caselessPos('rx-cm') > 0, -
+    "HTML multi-line comment: contains comment class")
+
+::Method test_html_multiline_comment_content
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('/* line 1', '   line 2 */'), options.)
+  self~assertTrue(flat~pos('line 2') > 0, -
+    "HTML multi-line comment: second line is present")
+
+/******************************************************************************/
+/* HTML: compound variable highlighting                                       */
+/******************************************************************************/
+
+::Method test_html_compound_stem
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('a.2d.bar.3 = 1'), options.)
+  self~assertTrue(flat~caselessPos('rx-stem') > 0, -
+    "HTML compound: stem name has rx-stem class")
+
+::Method test_html_compound_stem_dot
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('a.2d.bar.3 = 1'), options.)
+  self~assertTrue(flat~pos('>a.</span>') > 0, -
+    "HTML compound: stem includes its dot")
+
+::Method test_html_compound_constant
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('a.2d.bar.3 = 1'), options.)
+  self~assertTrue(flat~caselessPos('rx-lit') > 0, -
+    "HTML compound: constant symbol (2d) has rx-lit class")
+
+::Method test_html_compound_variable
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('a.2d.bar.3 = 1'), options.)
+  self~assertTrue(flat~caselessPos('rx-var') > 0, -
+    "HTML compound: variable tail (bar) has rx-var class")
+
+::Method test_html_compound_number
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('a.2d.bar.3 = 1'), options.)
+  self~assertTrue(flat~caselessPos('rx-int') > 0, -
+    "HTML compound: numeric tail (3) has rx-int class")
+
+::Method test_html_compound_separator
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('a.2d.bar.3 = 1'), options.)
+  self~assertTrue(flat~caselessPos('rx-spe') > 0, -
+    "HTML compound: tail dot separators have rx-spe class")
+
+/******************************************************************************/
+/* HTML element categories: symbols                                           */
+/******************************************************************************/
+
+::Method test_cat_keyword
+  options. = self~htmlOptions
+  source = .Array~of( -
+    'Do i = 1 To 10 By 2', -
+    '  Nop', -
+    'End', -
+    '::Class Foo SubClass Bar Public' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-kw') > 0, -
+    "Categories: keyword (Do) has rx-kw")
+
+::Method test_cat_subkeyword
+  options. = self~htmlOptions
+  source = .Array~of( -
+    'Do i = 1 To 10 By 2', -
+    '  Nop', -
+    'End', -
+    '::Class Foo SubClass Bar Public' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-skw') > 0, -
+    "Categories: subkeyword (To, By) has rx-skw")
+
+::Method test_cat_directive
+  options. = self~htmlOptions
+  source = .Array~of( -
+    'Do i = 1 To 10 By 2', -
+    '  Nop', -
+    'End', -
+    '::Class Foo SubClass Bar Public' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-dir') > 0, -
+    "Categories: directive start (::) has rx-dir")
+
+::Method test_cat_directive_keyword
+  options. = self~htmlOptions
+  source = .Array~of( -
+    'Do i = 1 To 10 By 2', -
+    '  Nop', -
+    'End', -
+    '::Class Foo SubClass Bar Public' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-dkw') > 0, -
+    "Categories: directive keyword (Class) has rx-dkw")
+
+::Method test_cat_directive_subkeyword
+  options. = self~htmlOptions
+  source = .Array~of( -
+    'Do i = 1 To 10 By 2', -
+    '  Nop', -
+    'End', -
+    '::Class Foo SubClass Bar Public' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-dskw') > 0, -
+    "Categories: directive subkeyword (SubClass, Public) has rx-dskw")
+
+/******************************************************************************/
+/* HTML element categories: variable types                                    */
+/******************************************************************************/
+
+::Method test_cat_simple_variable
+  options. = self~htmlOptions
+  source = .Array~of( -
+    'x = 1', -
+    '::Class Foo', -
+    '::Method bar', -
+    '  Expose name', -
+    '  Say name' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-var') > 0, -
+    "Categories: simple variable (x) has rx-var")
+
+::Method test_cat_exposed_variable
+  options. = self~htmlOptions
+  source = .Array~of( -
+    'x = 1', -
+    '::Class Foo', -
+    '::Method bar', -
+    '  Expose name', -
+    '  Say name' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-xvar') > 0, -
+    "Categories: exposed variable (name after Expose) has rx-xvar")
+
+::Method test_cat_exposed_variable_reference_list
+  -- EXPOSE (lst): lst is exposed too (the body's list got the ")").
+  options. = self~htmlOptions
+  source = .Array~of( -
+    '::Class Foo', -
+    '::Method bar', -
+    '  Expose (lst)', -
+    '  Say lst' -
+  )
+  flat = self~highlight(source, options.)
+  flat = flat~substr(flat~pos('Say'))
+  self~assertTrue(flat~caselessPos('rx-xvar">lst') > 0, -
+    "Categories: a variable exposed by EXPOSE (lst) has rx-xvar")
+
+/******************************************************************************/
+/* HTML element categories: environment symbol and symbol literal             */
+/******************************************************************************/
+
+::Method test_cat_environment_symbol
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = .true', 'y = 3abc'), options.)
+  self~assertTrue(flat~caselessPos('rx-env') > 0, -
+    "Categories: environment symbol (.true) has rx-env")
+
+::Method test_cat_symbol_literal
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = .true', 'y = 3abc'), options.)
+  self~assertTrue(flat~caselessPos('rx-lit') > 0, -
+    "Categories: symbol literal (3abc) has rx-lit")
+
+/******************************************************************************/
+/* HTML element categories: numbers (integer, decimal, exponential)           */
+/******************************************************************************/
+
+::Method test_cat_integer
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-int') > 0, -
+    "Categories: integer (42) has rx-int")
+
+::Method test_cat_integer_part
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-ipart') > 0, -
+    "Categories: integer part sub-element has rx-ipart")
+
+::Method test_cat_decimal
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-deci') > 0, -
+    "Categories: decimal (3.14) has rx-deci")
+
+::Method test_cat_decimal_point
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-dpoint') > 0, -
+    "Categories: decimal point sub-element has rx-dpoint")
+
+::Method test_cat_fractional_part
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-fpart') > 0, -
+    "Categories: fractional part sub-element has rx-fpart")
+
+::Method test_cat_exponential
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-exp') > 0, -
+    "Categories: exponential (1.5e+3) has rx-exp")
+
+::Method test_cat_exponent_mark
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-emark') > 0, -
+    "Categories: exponent mark sub-element has rx-emark")
+
+::Method test_cat_exponent_sign
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-esign') > 0, -
+    "Categories: exponent sign sub-element has rx-esign")
+
+::Method test_cat_exponent
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = 42 + 3.14 + 1.5e+3'), options.)
+  self~assertTrue(flat~caselessPos('rx-expon') > 0, -
+    "Categories: exponent sub-element has rx-expon")
+
+/******************************************************************************/
+/* HTML element categories: strings (regular, hex, binary)                    */
+/******************************************************************************/
+
+::Method test_cat_string
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = "hello" || "FF"x || "1010"b'), options.)
+  self~assertTrue(flat~caselessPos('rx-str') > 0, -
+    "Categories: regular string has rx-str")
+
+::Method test_cat_opening_quote
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = "hello" || "FF"x || "1010"b'), options.)
+  self~assertTrue(flat~caselessPos('rx-oquo') > 0, -
+    "Categories: opening quote has rx-oquo")
+
+::Method test_cat_closing_quote
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = "hello" || "FF"x || "1010"b'), options.)
+  self~assertTrue(flat~caselessPos('rx-cquo') > 0, -
+    "Categories: closing quote has rx-cquo")
+
+::Method test_cat_hex_string
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = "hello" || "FF"x || "1010"b'), options.)
+  self~assertTrue(flat~caselessPos('rx-xstr') > 0, -
+    "Categories: hex string has rx-xstr")
+
+::Method test_cat_binary_string
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = "hello" || "FF"x || "1010"b'), options.)
+  self~assertTrue(flat~caselessPos('rx-bstr') > 0, -
+    "Categories: binary string has rx-bstr")
+
+::Method test_cat_string_suffix
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('x = "hello" || "FF"x || "1010"b'), options.)
+  self~assertTrue(flat~caselessPos('rx-ssuf') > 0, -
+    "Categories: string suffix (x, b) has rx-ssuf")
+
+/******************************************************************************/
+/* HTML element categories: comments (standard, line, doc)                    */
+/******************************************************************************/
+
+::Method test_cat_standard_comment
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('/* block */', '-- line comment', '--- doc comment'), options.)
+  self~assertTrue(flat~caselessPos('rx-cm') > 0, -
+    "Categories: standard comment has rx-cm")
+
+::Method test_cat_line_comment
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('/* block */', '-- line comment', '--- doc comment'), options.)
+  self~assertTrue(flat~caselessPos('rx-lncm') > 0, -
+    "Categories: line comment has rx-lncm")
+
+::Method test_cat_doc_comment
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('/* block */', '-- line comment', '--- doc comment'), options.)
+  self~assertTrue(flat~caselessPos('rx-doc-comment') > 0, -
+    "Categories: doc-comment has rx-doc-comment")
+
+/******************************************************************************/
+/* HTML element categories: whitespace and continuation                       */
+/******************************************************************************/
+
+::Method test_cat_whitespace
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('Say -', '  1'), options.)
+  self~assertTrue(flat~caselessPos('rx-ws') > 0, -
+    "Categories: whitespace has rx-ws")
+
+::Method test_cat_continuation
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('Say -', '  1'), options.)
+  self~assertTrue(flat~caselessPos('rx-cont') > 0, -
+    "Categories: continuation (-) has rx-cont")
+
+-- Rony, 25-Oct-2026: a continuation that is the blank operator too ("Say 1 -"
+-- then "2" is "Say 1 2") was shown as an operator
+::Method test_cat_continuation_that_is_the_blank_operator
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('Say 1 -  /* c */', '2', 'Say 1 ,', '2'), options.)
+  self~assertTrue(flat~pos('class="rx-cont">-<') > 0, "the dash: rx-cont" flat)
+  self~assertTrue(flat~pos('class="rx-cont">,<') > 0, "the comma: rx-cont" flat)
+  self~assertEquals(1, flat~countStr('">-<'), "and no other class for it")
+
+/******************************************************************************/
+/* HTML element categories: shebang                                           */
+/******************************************************************************/
+
+::Method test_cat_shebang
+  options. = self~htmlOptions
+  flat = self~highlight(.Array~of('#!/usr/bin/env rexx', 'Say 1'), options.)
+  self~assertTrue(flat~caselessPos('rx-shb') > 0, -
+    "Categories: shebang has rx-shb")
+
+/******************************************************************************/
+/* HTML element categories: resource data                                     */
+/******************************************************************************/
+
+::Method test_cat_resource_data
+  options. = self~htmlOptions
+  source = .Array~of( -
+    '::Routine foo', -
+    '  Return', -
+    '::Resource bar', -
+    'Some data', -
+    '::END' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-res-data') > 0, -
+    "Categories: resource data has rx-res-data")
+
+::Method test_cat_resource_delimiter
+  options. = self~htmlOptions
+  source = .Array~of( -
+    '::Routine foo', -
+    '  Return', -
+    '::Resource bar', -
+    'Some data', -
+    '::END' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-res-delimiter') > 0, -
+    "Categories: resource delimiter (::END) has rx-res-delimiter")
+
+/******************************************************************************/
+/* HTML element categories: specials with full detail                         */
+/******************************************************************************/
+
+::Method test_cat_paren_full
+  options. = self~htmlOptions
+  options.special = "full"
+  flat = self~highlight(.Array~of('Call foo(1, 2)'), options.)
+  self~assertTrue(flat~caselessPos('rx-spe rx-paren') > 0, -
+    "Categories: parentheses have rx-spe rx-paren (full)")
+
+::Method test_cat_comma_full
+  options. = self~htmlOptions
+  options.special = "full"
+  flat = self~highlight(.Array~of('Call foo(1, 2)'), options.)
+  self~assertTrue(flat~caselessPos('rx-spe rx-comma') > 0, -
+    "Categories: comma has rx-spe rx-comma (full)")
+
+/******************************************************************************/
+/* HTML element categories: taken constants (function/class/method names)     */
+/******************************************************************************/
+
+::Method test_cat_class_name_full
+  options. = self~htmlOptions
+  options.constant = "full"
+  source = .Array~of( -
+    '::Class Foo', -
+    '::Method bar', -
+    '::Routine baz', -
+    '  Return' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-const rx-class') > 0, -
+    "Categories: class name (Foo) has rx-const rx-class (full)")
+
+::Method test_cat_method_name_full
+  options. = self~htmlOptions
+  options.constant = "full"
+  source = .Array~of( -
+    '::Class Foo', -
+    '::Method bar', -
+    '::Routine baz', -
+    '  Return' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-const rx-method') > 0, -
+    "Categories: method name (bar) has rx-const rx-method (full)")
+
+::Method test_cat_routine_name_full
+  options. = self~htmlOptions
+  options.constant = "full"
+  source = .Array~of( -
+    '::Class Foo', -
+    '::Method bar', -
+    '::Routine baz', -
+    '  Return' -
+  )
+  flat = self~highlight(source, options.)
+  self~assertTrue(flat~caselessPos('rx-const rx-routine') > 0, -
+    "Categories: routine name (baz) has rx-const rx-routine (full)")
+
+/******************************************************************************/
+/* HTML: options.additional as string patch                                   */
+/******************************************************************************/
+
+::Method test_html_additional_bold
+  options. = self~htmlOptions
+  options.additional = "Element keyword bold red"
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('font-weight:bold') > 0, -
+    "HTML additional: bold applied via options.additional")
+
+::Method test_html_additional_red
+  options. = self~htmlOptions
+  options.additional = "Element keyword bold red"
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('#ff0000') > 0, -
+    "HTML additional: red color applied via options.additional")
+
+/******************************************************************************/
+/* HTML: Syntax error in source is propagated                                 */
+/******************************************************************************/
+
+::Method test_html_syntax_error
+  -- A syntax error in the source is a Rexx.Parser.Error (THROW, RFE #31)
+  options. = self~htmlOptions
+  hl = .Highlighter~new("test", .Array~of('Say ((1'), options.)
+  Do
+    hl~parse
+    self~fail("expected 36.901")
+  Catch co = User Rexx.Parser.Error
+    self~assertEquals("36.901", co~additional~code, "the code of the error")
+    self~assertEquals("test", co~additional~name, "the name of the source")
+  End
+
+/******************************************************************************/
+/* ANSI: basic output                                                         */
+/******************************************************************************/
+
+::Method test_ansi_basic_has_esc
+  options. = self~ansiOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos("1B"x) > 0, -
+    "ANSI basic: output contains ESC sequences")
+
+::Method test_ansi_basic_has_sgr_reset
+  options. = self~ansiOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos("1B"x"[0m") > 0, -
+    "ANSI basic: output contains SGR reset")
+
+::Method test_ansi_basic_no_div
+  options. = self~ansiOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('<div') == 0, -
+    "ANSI basic: no HTML div tags")
+
+::Method test_ansi_basic_no_span
+  options. = self~ansiOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('<span') == 0, -
+    "ANSI basic: no HTML span tags")
+
+/******************************************************************************/
+/* ANSI: numberLines                                                          */
+/******************************************************************************/
+
+::Method test_ansi_numberlines
+  options. = self~ansiOptions
+  options.numberLines = .True
+  flat = self~highlight(.Array~of('Say 1', 'Say 2'), options.)
+  self~assertTrue(flat~pos(' | ') > 0, -
+    "ANSI numberLines: contains line number separator")
+
+/******************************************************************************/
+/* ANSI: width padding                                                        */
+/******************************************************************************/
+
+::Method test_ansi_width_has_esc
+  options. = self~ansiOptions
+  options.width = 40
+  flat = self~highlight(.Array~of('Nop'), options.)
+  self~assertTrue(flat~pos("1B"x) > 0, -
+    "ANSI width: padded output contains ESC sequences")
+
+::Method test_ansi_width_wider
+  options. = self~ansiOptions
+  options.width = 40
+  flat = self~highlight(.Array~of('Nop'), options.)
+  self~assertTrue(flat~length > 40, -
+    "ANSI width=40: output is wider than source alone")
+
+/******************************************************************************/
+/* ANSI: StylePatch changes SGR output                                        */
+/******************************************************************************/
+
+::Method test_ansi_patch_differs
+  options. = self~ansiOptions
+  source = .Array~of('Say "Hello"')
+  plain = self~highlight(source, options.)
+  patch = .StylePatch~of("All Strings bold red")
+  patched = self~highlight(source, options., patch)
+  self~assertTrue(plain \== patched, -
+    "ANSI patch: patched output differs from unpatched")
+
+::Method test_ansi_patch_red_sgr
+  options. = self~ansiOptions
+  patch = .StylePatch~of("All Strings bold red")
+  patched = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(patched~pos('38;2;255;0;0;') > 0, -
+    "ANSI patch: red color appears as SGR 38;2;255;0;0")
+
+/******************************************************************************/
+/* DocBook: basic highlighting                                                */
+/******************************************************************************/
+
+::Method test_docbook_basic_returns_array
+  options. = self~docbookOptions
+  source = .Array~of('Say "Hello"')
+  hl = .Highlighter~new("test", source, options.)
+  res = hl~parse
+  self~assertTrue(res~isA(.Array), -
+    "DocBook basic: returns an array")
+
+::Method test_docbook_basic_has_phrase
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-kw">') > 0, -
+    "DocBook basic: contains <phrase role=""rx-kw"">")
+
+::Method test_docbook_basic_has_closing_tag
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos("</phrase>") > 0, -
+    "DocBook basic: contains </phrase> closing tag")
+
+::Method test_docbook_basic_kw_content
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-kw">Say</phrase>') > 0, -
+    "DocBook basic: keyword Say wrapped correctly")
+
+::Method test_docbook_basic_no_custom_elements
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos("<rexx_") == 0, -
+    "DocBook basic: no custom rexx_* elements are emitted")
+
+::Method test_docbook_basic_no_html_div
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('<div') == 0, -
+    "DocBook basic: no HTML div tags")
+
+::Method test_docbook_basic_no_html_span
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~caselessPos('<span') == 0, -
+    "DocBook basic: no HTML span tags")
+
+::Method test_docbook_basic_no_esc
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos("1B"x) == 0, -
+    "DocBook basic: no ANSI escape sequences")
+
+/******************************************************************************/
+/* DocBook: role naming                                                       */
+/*                                                                            */
+/* The role carries the highlighter's CSS class string verbatim -- the same   */
+/* string the HTML driver puts in class= -- so these tests double as a check  */
+/* that the two drivers stay in step.                                         */
+/******************************************************************************/
+
+::Method test_docbook_role_comment
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('/* comment */'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-cm">') > 0, -
+    "DocBook naming: comment uses role rx-cm")
+
+::Method test_docbook_role_variable
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('x = 1'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-var">x</phrase>') > 0, -
+    "DocBook naming: variable uses role rx-var")
+
+::Method test_docbook_role_assignment
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('x = 1'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-asg">=</phrase>') > 0, -
+    "DocBook naming: assignment uses role rx-asg")
+
+::Method test_docbook_role_operator
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('x = 1 + 2'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-op">+</phrase>') > 0, -
+    "DocBook naming: operator uses role rx-op")
+
+::Method test_docbook_role_string
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hi"'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-str">Hi</phrase>') > 0, -
+    "DocBook naming: string content uses role rx-str")
+
+::Method test_docbook_role_string_oquo
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hi"'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-str rx-oquo">') > 0, -
+    "DocBook naming: opening quote uses role rx-str rx-oquo")
+
+::Method test_docbook_role_string_cquo
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hi"'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-str rx-cquo">') > 0, -
+    "DocBook naming: closing quote uses role rx-str rx-cquo")
+
+::Method test_docbook_role_line_comment
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Nop -- comment'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-lncm">') > 0, -
+    "DocBook naming: line comment uses role rx-lncm")
+
+::Method test_docbook_role_directive
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('::Method test'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-dir">') > 0, -
+    "DocBook naming: directive marker uses role rx-dir")
+
+::Method test_docbook_role_directive_keyword
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('::Method test'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-dkw">Method</phrase>') > 0, -
+    "DocBook naming: directive keyword uses role rx-dkw")
+
+::Method test_docbook_role_multi_class
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('x = 1 + 2'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-int rx-ipart">') > 0, -
+    "DocBook naming: multi-class integer part keeps both classes")
+
+::Method test_docbook_role_multi_class_is_space_separated
+  -- The multi-class role must stay a blank-separated list, because that
+  -- is what becomes class="rx-int rx-ipart" in HTML.  Joining the
+  -- classes with anything else would silently break the CSS.
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('x = 1 + 2'), options.)
+  self~assertTrue(flat~pos('rx-int_ipart') == 0, -
+    "DocBook naming: classes are not joined with underscores")
+
+/******************************************************************************/
+/* DocBook: whitespace handling                                               */
+/******************************************************************************/
+
+::Method test_docbook_ws_no_element
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hi"'), options.)
+  self~assertTrue(flat~pos('role="rx-ws"') == 0, -
+    "DocBook whitespace: no rx-ws phrases")
+
+::Method test_docbook_ws_preserved
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hi"'), options.)
+  self~assertTrue(flat~pos('</phrase> <phrase role="rx-str rx-oquo">') > 0, -
+    "DocBook whitespace: space preserved between elements")
+
+/******************************************************************************/
+/* DocBook: continuation handling                                             */
+/******************************************************************************/
+
+::Method test_docbook_continuation_has_element
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say 1 + -', '  2'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-cont">') > 0, -
+    "DocBook continuation: wrapped in an rx-cont phrase")
+
+::Method test_docbook_continuation_content
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say 1 + -', '  2'), options.)
+  self~assertTrue(flat~pos('<phrase role="rx-cont">-</phrase>') > 0, -
+    "DocBook continuation: contains dash")
+
+/******************************************************************************/
+/* DocBook: XML escaping                                                      */
+/******************************************************************************/
+
+::Method test_docbook_escape_ampersand
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('If x > 3 & y < 5 Then Nop'), options.)
+  self~assertTrue(flat~pos("&amp;") > 0, -
+    "DocBook escaping: & escaped to &amp;")
+
+::Method test_docbook_escape_gt
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('If x > 3 Then Nop'), options.)
+  self~assertTrue(flat~pos("&gt;") > 0, -
+    "DocBook escaping: > escaped to &gt;")
+
+::Method test_docbook_escape_lt
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('If x < 3 Then Nop'), options.)
+  self~assertTrue(flat~pos("&lt;") > 0, -
+    "DocBook escaping: < escaped to &lt;")
+
+::Method test_docbook_escape_quote
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"'), options.)
+  self~assertTrue(flat~pos("&quot;") > 0, -
+    "DocBook escaping: double quote escaped to &quot;")
+
+::Method test_docbook_escape_no_raw_ampersand
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('If x > 3 & y < 5 Then Nop'), options.)
+  -- Check there's no raw & that isn't part of an entity
+  cleaned = flat~changeStr("&amp;", "")~changeStr("&gt;", "")  -
+               ~changeStr("&lt;", "")~changeStr("&quot;", "")  -
+               ~changeStr("&apos;", "")
+  self~assertTrue(cleaned~pos("&") == 0, -
+    "DocBook escaping: no raw & characters in output")
+
+/******************************************************************************/
+/* DocBook: XML validity                                                      */
+/******************************************************************************/
+
+::Method test_docbook_xml_all_tags_closed
+  options. = self~docbookOptions
+  flat = self~highlight(.Array~of('Say "Hello"', 'x = 1 + 2'), options.)
+  -- Count opening and closing phrase tags
+  opens  = 0
+  closes = 0
+  work = flat
+  Do While work~pos("<phrase ") > 0
+    p = work~pos("<phrase ")
+    work = work~substr(p + 1)
+    opens += 1
+  End
+  work = flat
+  Do While work~pos("</phrase>") > 0
+    p = work~pos("</phrase>")
+    work = work~substr(p + 1)
+    closes += 1
+  End
+  self~assertEquals(opens, closes, -
+    "DocBook XML: all opening tags have matching closing tags")
+
+::Method test_docbook_multiline
+  options. = self~docbookOptions
+  source = .Array~of('/* comment */', 'Say "Hello"', 'x = 1')
+  hl = .Highlighter~new("test", source, options.)
+  res = hl~parse
+  self~assertTrue(res~items > 1, -
+    "DocBook multiline: produces multiple output lines")
+
+/******************************************************************************/
+/* DocBook: style independence                                                */
+/*                                                                            */
+/* The token markup must be identical whatever style is in effect: the style  */
+/* is carried by the container, never by the tokens.  This is what lets one   */
+/* highlighted document be restyled -- by CSS in HTML, by the generated       */
+/* templates in FO -- without parsing the source again, and it is what makes  */
+/* a client-side style chooser possible at all.  These tests exist to keep    */
+/* that property from being lost by accident.                                 */
+/******************************************************************************/
+
+::Method docbookOptionsWithStyle Private
+  Use Strict Arg styleName
+  options. = 0
+  options.mode = "DOCBOOK"
+  options.style = styleName
+  Return options.
+
+::Method test_docbook_style_independent_simple
+  src = .Array~of('Say "Hello"')
+  a = self~highlight(src, self~docbookOptionsWithStyle("print"))
+  b = self~highlight(src, self~docbookOptionsWithStyle("dark"))
+  self~assertEquals(a, b, -
+    "DocBook style independence: print and dark give identical markup")
+
+::Method test_docbook_style_independent_rich
+  src = .Array~of('/* comment */', 'Say "Hello" -- hi', 'x = 1 + 2.5e3', -
+                  '::Method m', 'Nop')
+  a = self~highlight(src, self~docbookOptionsWithStyle("print"))
+  b = self~highlight(src, self~docbookOptionsWithStyle("tokio-night"))
+  self~assertEquals(a, b, -
+    "DocBook style independence: holds over a mix of token kinds")
+
+::Method test_docbook_style_independent_three_way
+  src = .Array~of('x = 1 + 2')
+  a = self~highlight(src, self~docbookOptionsWithStyle("print"))
+  b = self~highlight(src, self~docbookOptionsWithStyle("light"))
+  c = self~highlight(src, self~docbookOptionsWithStyle("vim-dark-blue"))
+  self~assertTrue(a == b & b == c, -
+    "DocBook style independence: holds across three different styles")
+
+::Method test_docbook_style_name_absent_from_tokens
+  flat = self~highlight(.Array~of('Say "Hello"'), -
+    self~docbookOptionsWithStyle("tokio-night"))
+  self~assertTrue(flat~pos("tokio") == 0, -
+    "DocBook style independence: the style name never reaches the tokens")
+
+::Method test_docbook_style_hyphens_not_mangled
+  -- A hyphenated style name used to be rewritten with underscores when it
+  -- was baked into element names.  Nothing should be rewriting it now,
+  -- because it no longer appears in the token markup at all.
+  flat = self~highlight(.Array~of('Say "Hello"'), -
+    self~docbookOptionsWithStyle("vim-dark-blue"))
+  self~assertTrue(flat~pos("vim_dark_blue") == 0, -
+    "DocBook style independence: no underscore-mangled style names")
+
+/******************************************************************************/
+/* StylePatch: from string                                                    */
+/******************************************************************************/
+
+::Method test_stylepatch_string_bold
+  options. = self~htmlOptions
+  patch = .StylePatch~of("All Strings bold red")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('font-weight:bold') > 0, -
+    "StylePatch string: bold applied")
+
+::Method test_stylepatch_string_red
+  options. = self~htmlOptions
+  patch = .StylePatch~of("All Strings bold red")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('#ff0000') > 0, -
+    "StylePatch string: red color applied")
+
+/******************************************************************************/
+/* StylePatch: from array                                                     */
+/******************************************************************************/
+
+::Method test_stylepatch_array_red
+  options. = self~htmlOptions
+  patch = .StylePatch~of(.Array~of("All Strings bold red", "Element keyword italic"))
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('#ff0000') > 0, -
+    "StylePatch array: red color from first spec")
+
+::Method test_stylepatch_array_italic
+  options. = self~htmlOptions
+  patch = .StylePatch~of(.Array~of("All Strings bold red", "Element keyword italic"))
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('font-style:italic') > 0, -
+    "StylePatch array: italic from second spec")
+
+/******************************************************************************/
+/* StylePatch: Element mode                                                   */
+/******************************************************************************/
+
+::Method test_stylepatch_element_underline
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword underline green")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('text-decoration:underline') > 0, -
+    "StylePatch Element: underline applied to keyword")
+
+::Method test_stylepatch_element_green
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword underline green")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('#008000') > 0, -
+    "StylePatch Element: green color applied")
+
+/******************************************************************************/
+/* StylePatch: Name mode                                                      */
+/******************************************************************************/
+
+::Method test_stylepatch_name_bold
+  options. = self~htmlOptions
+  source = .Array~of('Call MyProc', '', 'MyProc:', '  Return')
+  patch = .StylePatch~of("Name INTERNAL.SUBROUTINE bold green")
+  flat = self~highlight(source, options., patch)
+  self~assertTrue(flat~caselessPos('font-weight:bold') > 0, -
+    "StylePatch Name: bold applied to named constant")
+
+::Method test_stylepatch_name_green
+  options. = self~htmlOptions
+  source = .Array~of('Call MyProc', '', 'MyProc:', '  Return')
+  patch = .StylePatch~of("Name INTERNAL.SUBROUTINE bold green")
+  flat = self~highlight(source, options., patch)
+  self~assertTrue(flat~caselessPos('#008000') > 0, -
+    "StylePatch Name: green color applied to named constant")
+
+/******************************************************************************/
+/* StylePatch: bold, italic, underline, no bold                               */
+/******************************************************************************/
+
+::Method test_stylepatch_attrs_bold
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword bold italic underline red")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('font-weight:bold') > 0, -
+    "StylePatch attrs: bold applied")
+
+::Method test_stylepatch_attrs_italic
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword bold italic underline red")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('font-style:italic') > 0, -
+    "StylePatch attrs: italic applied")
+
+::Method test_stylepatch_attrs_underline
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword bold italic underline red")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('text-decoration:underline') > 0, -
+    "StylePatch attrs: underline applied")
+
+::Method test_stylepatch_attrs_no_bold
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword no bold")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('font-weight:normal') > 0, -
+    "StylePatch attrs: 'no bold' produces font-weight:normal")
+
+/******************************************************************************/
+/* StylePatch: hex colors #rrggbb and #rgb                                    */
+/******************************************************************************/
+
+::Method test_stylepatch_hex_rrggbb
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword #ff8800")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('ff8800') > 0, -
+    "StylePatch #rrggbb: hex color applied")
+
+::Method test_stylepatch_hex_rgb_expanded
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword #f80")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('ff8800') > 0, -
+    "StylePatch #rgb: shorthand expanded to rrggbb")
+
+/******************************************************************************/
+/* StylePatch: foreground:background                                          */
+/******************************************************************************/
+
+::Method test_stylepatch_fgbg_foreground
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword red:blue")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('#ff0000') > 0, -
+    "StylePatch fg:bg: foreground red applied")
+
+::Method test_stylepatch_fgbg_bgpresent
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword red:blue")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('background-color') > 0, -
+    "StylePatch fg:bg: background-color present")
+
+::Method test_stylepatch_fgbg_background
+  options. = self~htmlOptions
+  patch = .StylePatch~of("Element keyword red:blue")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('#0000ff') > 0, -
+    "StylePatch fg:bg: background blue applied")
+
+/******************************************************************************/
+/* StylePatch: semicolon-separated specs in a single string                   */
+/******************************************************************************/
+
+::Method test_stylepatch_semicolon_first
+  options. = self~htmlOptions
+  patch = .StylePatch~of("All Strings red; Element keyword italic")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('#ff0000') > 0, -
+    "StylePatch semicolon: first spec (red strings) applied")
+
+::Method test_stylepatch_semicolon_second
+  options. = self~htmlOptions
+  patch = .StylePatch~of("All Strings red; Element keyword italic")
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('font-style:italic') > 0, -
+    "StylePatch semicolon: second spec (italic keyword) applied")
+
+/******************************************************************************/
+/* StylePatch: comment lines (--) are skipped                                 */
+/******************************************************************************/
+
+::Method test_stylepatch_comments_skipped
+  options. = self~htmlOptions
+  patch = .StylePatch~of(.Array~of("-- This is a comment", "All Strings red"))
+  flat = self~highlight(.Array~of('Say "Hello"'), options., patch)
+  self~assertTrue(flat~caselessPos('#ff0000') > 0, -
+    "StylePatch comments: comment line skipped, red applied")
+
+/******************************************************************************/
+/* StylePatch errors                                                          */
+/******************************************************************************/
+
+::Method test_stylepatch_error_bad_mode
+  self~expectSyntax(88.900)
+  .StylePatch~of("Bogus Strings red")
+
+::Method test_stylepatch_error_bad_class
+  self~expectSyntax(88.900)
+  .StylePatch~of("Element boguscat red")
+
+::Method test_stylepatch_error_bad_fg_color
+  self~expectSyntax(93.900)
+  .StylePatch~of("Element keyword notacolor")
+
+::Method test_stylepatch_error_bad_bg_color
+  self~expectSyntax(93.900)
+  .StylePatch~of("Element keyword red:notacolor")
+
+::Method test_stylepatch_error_bad_hex
+  self~expectSyntax(93.900)
+  .StylePatch~of("Element keyword #zzzzzz")
+
+::Method test_stylepatch_error_bad_name
+  self~expectSyntax(88.900)
+  .StylePatch~of("Name NONEXISTENT.THING bold")
+
+::Method test_stylepatch_error_trailing_no
+  self~expectSyntax(93.900)
+  .StylePatch~of("Element keyword no")

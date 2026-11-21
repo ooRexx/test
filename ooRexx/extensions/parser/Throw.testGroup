@@ -1,0 +1,299 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* Throw.testGroup - THROW instruction (RFE #31, proposed)                    */
+/* =======================================================                    */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20261118    0.7  First version: THROW as proposed in DRAFT 0 of            */
+/*                  16/11/2026, with the prototype on ooRexx trunk r13540.    */
+/*                  The cases are compared with the interpreter only if it    */
+/*                  knows THROW; otherwise, the parser alone gives the code.  */
+/* 20261118         Without THROW in the interpreter, the errors check only   */
+/*                  the code: its messages may not be in rexxmsg.xml          */
+/* 20261119         The message from ERRORTEXT, not from ANSI.ErrorText.cls,  */
+/*                  which is gone. The parser's errors are the condition USER */
+/*                  REXX.PARSER.ERROR (THROW, RFE #31)                        */
+/* 20261119         test_description: no final period in the DESCRIPTION      */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.Throw.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "ParserTestCase.cls"
+
+::Class Throw.testGroup Subclass ParserTestCase Public
+
+-- Does the interpreter know THROW? Without it, "THROW FOO" is a command
+::Method interpreterHasThrow
+  Do
+    .Routine~new( "t", "throw foo" )
+    Return .False
+  Catch co = Syntax
+    Return co~code == 25.940
+  End
+
+-- A SYNTAX error: the same in the parser and in the interpreter, if this
+-- one knows THROW; otherwise, only the code of the parser: the messages of
+-- THROW are in ERRORTEXT only with an interpreter that has THROW
+::Method throwError
+  Use Strict Arg code, source
+  If self~interpreterHasThrow Then Do
+    self~parserError( code, source )
+    Return
+  End
+  self~assertEquals( code, self~parse( source, , , .False ), -
+    self~label( source ) )
+
+-- No error. The interpreter only translates the source (parserOK would run
+-- it, and the THROW with it)
+::Method throwOK
+  Use Strict Arg source
+  If self~interpreterHasThrow Then Do
+    .Routine~new( "t", source )
+  Catch co = Syntax
+    self~assertTrue( .False, self~label( source ) -
+      "— Interpreter raised SYNTAX" co~code":" co~message )
+    Return
+  End
+  self~parserOnly( source )
+
+-- Parse with the early checks of ParserTestCase, or with none. Returns ""
+-- when there is no error, or the code of the error. A message that cannot
+-- be built is an error of the test, unless message is .False.
+::Method parse
+  Use Strict Arg source, early = .True, extra = .Nil, message = .True
+  If early Then
+    options = .Array~of( (earlyCheck, -
+      (BIFs, SIGNAL, GUARD, EXPOSE, USELOCAL, LEAVE, ITERATE, PARSE)) )
+  Else
+    options = .Array~of( (earlyCheck, .Set~new) )
+  If extra \== .Nil Then options~append( extra )
+  Do
+    .Rexx.Parser~new( "", source, options )~package
+    Return ""
+  Catch co = User Rexx.Parser.Error
+    e = co~additional
+    If \message Then Return e~code
+    text = e~message
+    self~assertTrue( text~isA( .String ) & text \== "", -
+      "Message of" e~code )
+    Return e~code
+  Catch co = Syntax
+    Return "!" co~code co~message
+  End
+
+::Method label
+  Use Strict Arg source
+  If source~isA( .Array ) Then source = source~makeString( "L", " / " )
+  Return source~left( Min( 60, source~length ) )~strip
+
+-- The prolog of a parsed source
+::Method instructions
+  Use Strict Arg source
+  package = .Rexx.Parser~new( "", source )~package
+  Return package~prolog~body~instructions
+
+/******************************************************************************/
+/* Errors: the cases of test_parse_errors of the prototype's THROW.testGroup, */
+/* with the codes that the prototype gives (20.915 and 25.909, as RAISE; its  */
+/* test.patch expects 20.904 and 25.928), and some more                       */
+/******************************************************************************/
+
+::Method test_errors
+  -- Symbol expected after THROW keyword.
+  self~throwError( 20.937, "throw" )
+  self~throwError( 20.937, "throw 'user'" )
+  -- THROW must be followed by one of the keywords ...
+  self~throwError( 25.940, "throw foo" )
+  self~throwError( 25.940, "throw any" )
+  -- Symbol expected after USER keyword (as in RAISE)
+  self~throwError( 20.915, "throw user" )
+  -- Unknown keyword on THROW instruction
+  self~throwError( 25.941, "throw user x foo" )
+  -- Missing expression following DESCRIPTION / ADDITIONAL
+  self~throwError( 35.938, "throw user x description" )
+  self~throwError( 35.939, "throw user x additional" )
+  -- Duplicate keywords (as in RAISE)
+  self~throwError( 25.909, "throw user x additional 1 array (2)" )
+  self~throwError( 25.909, "throw user x array (1) additional 2" )
+  self~throwError( 25.908, "throw user x description 1 description 2" )
+  -- ARRAY needs a "(" (as in RAISE)
+  self~throwError( 35.924, "throw user x array" )
+  self~throwError( 35.924, "throw user x array 1" )
+  -- A code that is not a term (as in RAISE)
+  self~throwError( 35.1,   "throw syntax" )
+  self~throwError( 35.1,   "throw error" )
+  self~throwError( 35.1,   "throw user x description a+" )
+
+-- A thrown condition ends every level it leaves: no RETURN, no EXIT
+::Method test_no_return_exit
+  self~throwError( 25.941, "throw user x return" )
+  self~throwError( 25.941, "throw user x return 1" )
+  self~throwError( 25.941, "throw user x exit" )
+  self~throwError( 25.941, "throw propagate exit 1" )
+  self~throwError( 25.941, "throw user x return return" )
+  self~throwError( 25.941, "throw syntax 4.1 return" )
+
+/******************************************************************************/
+/* Correct instructions                                                       */
+/******************************************************************************/
+
+::Method test_ok
+  self~throwOK( "throw user x" )
+  self~throwOK( "throw user 1" )
+  self~throwOK( "throw user x description 'd' additional 1" )
+  self~throwOK( "throw user x array (1, 2)" )
+  self~throwOK( "throw user x array ()" )
+  self~throwOK( "throw propagate" )
+  self~throwOK( "throw propagate description 'd' additional ('a')" )
+  self~throwOK( "throw syntax 4.1" )
+  self~throwOK( "throw syntax 98.900 array (1, 2)" )
+  self~throwOK( "throw error 1" )
+  self~throwOK( "throw failure (rc)" )
+  self~throwOK( "throw halt" )
+  self~throwOK( "throw lostdigits" )
+  self~throwOK( "throw nomethod" )
+  self~throwOK( "throw nostring" )
+  self~throwOK( "throw notready" )
+  self~throwOK( "throw novalue" )
+  self~throwOK( ( "::Routine r", "  throw user x description 'y'" ) )
+
+-- THROW is a keyword instruction, but not a reserved word
+::Method test_not_reserved
+  self~throwOK( "throw = 3" )
+  self~throwOK( "throw += 1" )
+  self~throwOK( "throw: nop" )
+  self~throwOK( "throw.x = 1" )
+  self~throwOK( "throw~foo" )
+  instructions = self~instructions( ( "throw = 3", "throw user x" ) )
+  self~assertTrue( instructions[1]~isA( .Assignment.Instruction ), "Assignment" )
+  self~assertTrue( instructions[2]~isA( .Throw.Instruction ),      "THROW"      )
+
+-- THROW is allowed in a FINALLY clause (RAISE with RETURN or EXIT is not),
+-- and THROW PROPAGATE in a CATCH clause
+::Method test_clauses
+  self~throwOK( "Do; Nop; Finally; throw user x; End" )
+  self~throwError( 99.951, "Do; Nop; Finally; raise user x return; End" )
+  self~throwOK( "Do; Nop; Catch user x; throw propagate; End" )
+
+/******************************************************************************/
+/* The instruction object: a Raise.Instruction without Return and Exit        */
+/******************************************************************************/
+
+::Method test_instruction
+  instruction = self~instructions( -
+    "throw user x description 'd' additional 1" )[1]
+  self~assertTrue( instruction~isA( .Raise.Instruction ), "Subclass of RAISE" )
+  self~assertEquals( "THROW", instruction~instructionName )
+  self~assertEquals( "USER",  instruction~condition~value )
+  self~assertEquals( "X",     instruction~userCondition~value )
+  self~assertEquals( "'d'",   instruction~description~source )
+  self~assertTrue( instruction~return~isNil, "No RETURN" )
+  self~assertTrue( instruction~exit~isNil,   "No EXIT"   )
+  instruction = self~instructions( "throw propagate" )[1]
+  self~assertTrue( instruction~propagate, "PROPAGATE" )
+  instruction = self~instructions( "raise user x" )[1]
+  self~assertEquals( "RAISE", instruction~instructionName )
+  self~assertFalse( instruction~isA( .Throw.Instruction ), "RAISE" )
+
+/******************************************************************************/
+/* Highlighting: the categories of the elements                               */
+/******************************************************************************/
+
+::Method test_categories
+  source  = "throw user u description 'd' array (1)"
+  package = .Rexx.Parser~new( "", source )~package
+  seen.   = ""
+  element = package~prolog~body~begin
+  Loop While element \== .Nil
+    If \element~ignorable Then seen.[ element~value ] = element~category
+    element = element~next
+  End
+  self~assertEquals( .EL.KEYWORD,        seen.THROW,       "THROW"       )
+  self~assertEquals( .EL.SUBKEYWORD,     seen.USER,        "USER"        )
+  self~assertEquals( .EL.TAKEN_CONSTANT, seen.U,           "USER u"      )
+  self~assertEquals( .EL.SUBKEYWORD,     seen.DESCRIPTION, "DESCRIPTION" )
+  self~assertEquals( .EL.SUBKEYWORD,     seen.ARRAY,       "ARRAY"       )
+
+/******************************************************************************/
+/* CMS and Executor have no THROW: it is a command there                      */
+/******************************************************************************/
+
+::Method test_cms
+  self~assertEquals( "", self~parse( "throw foo", .False, ("CMS", 1) ) )
+  self~assertEquals( "", self~parse( "throw", .False, ("CMS", 1) ) )
+  self~assertEquals( "", self~parse( "throw foo", .False, ("Executor", 1) ) )
+  self~assertEquals( "", self~parse( "throw user x return", .False, ("Executor", 1) ) )
+
+/******************************************************************************/
+/* The DESCRIPTION of a parse error has no final period: ooRexx adds its own  */
+/* (error 4.901, uncaught THROW). The report keeps the messages as they are   */
+/******************************************************************************/
+
+::Method test_description
+  Do
+    .Rexx.Parser~new( "x.rex", .Array~of( "say (" ) )~package
+    self~assertTrue( .False, "No error for 'say ('" )
+  Catch co = User Rexx.Parser.Error
+    e = co~additional
+    expected = 'Error 35.1 in x.rex, line 1:' -
+      'Incorrect expression detected at "("'
+    self~assertEquals( expected, co~description )
+    self~assertEquals( expected, e~description )
+    self~assertEquals( expected, e~string )
+    self~assertEquals( 'Error 35.1:  Incorrect expression detected at "(".', -
+      e~report~lastItem )
+  End

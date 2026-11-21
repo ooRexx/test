@@ -1,0 +1,312 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* Regressions.testGroup - Regression tests (code that must parse correctly)  */
+/* =====================================================================      */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20260317    0.5  Migrated from shouldwork.rex to ooRexxUnit                */
+/* 20261119         The parser's errors are the condition USER                */
+/*                  REXX.PARSER.ERROR (THROW, RFE #31), with a                */
+/*                  Rexx.Parser.Error as ADDITIONAL, not SYNTAX 98.900        */
+/* 20261121         .Rexx.Parser~version: a release and a refresh (RFE #878)  */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.Regressions.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "ParserTestCase.cls"
+
+::Class Regressions.testGroup Subclass ParserTestCase Public
+
+/******************************************************************************/
+/* The parser says its version: two words, a release ("0.7") and a refresh,  */
+/* a date YYYYMMDD, so that a client can compare it with the one it needs,    */
+/* also when the parser comes with ooRexx (RFE #878).                         */
+/******************************************************************************/
+
+::Method test_parser_version
+  v = .Rexx.Parser~version
+  self~assertEquals(2, v~words, v)
+  Parse Var v release refresh
+  self~assertTrue(release~dataType("N"), v)
+  self~assertTrue(refresh~length == 8 & refresh~dataType("W"), v)
+  self~assertTrue(refresh >= 20261121, v)
+  self~assertEquals(refresh, Date("S", refresh, "S"), v)  -- a real date
+  -- The instances say the same
+  self~assertEquals(v, .Rexx.Parser~new("x", .Array~of("nop"))~version)
+
+/******************************************************************************/
+/* .o is a bad target, but .o~m is not.                                       */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/******************************************************************************/
+
+::Method test_use_arg_environment_message
+  self~parserOK("Use Arg .o~m")
+
+/******************************************************************************/
+/* Nested expression lists should reset their terminators.                    */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/******************************************************************************/
+
+::Method test_nested_expression_list_terminators
+  self~parserOK("x = (+10)")
+
+/******************************************************************************/
+/* Attribute bodies are tricky (Expose after ::Attribute ... Set).            */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/******************************************************************************/
+
+::Method test_attribute_body_expose
+  self~parserOK(( -
+    "::Class TestClass",          -
+    "::Attribute Attr Class Set", -
+    "  Expose v1 v2 v3",          -
+    "",                            -
+    "::Routine R"                  -
+  ))
+
+/******************************************************************************/
+/* Control variable accepted in LEAVE and ITERATE.                            */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/* Uses parserOnly: the code references uninitialized variables (n,           */
+/* condition) so the interpreter would raise runtime errors.                  */
+/******************************************************************************/
+
+::Method test_leave_iterate_control_variable
+  -- Simple loop with control variable
+  self~parserOnly(( -
+    "Do i = 1 To n",            -
+    "  If condition Then Leave   i",    -
+    "  If condition Then Iterate i",    -
+    "End"                        -
+  ))
+  -- Labeled loop with separate control variable
+  self~parserOnly(( -
+    "Do Label i j = 1 To n",    -
+    "  If condition Then Leave   i",    -
+    "  If condition Then Iterate i",    -
+    "End"                        -
+  ))
+
+/******************************************************************************/
+/* Spurious check for control variables in SELECT blocks.                     */
+/* LEAVE/ITERATE targeting an outer loop from inside a SELECT.                */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/* Uses parserOnly: infinite loop (Do ... i = 1 By 1 with no exit).          */
+/******************************************************************************/
+
+::Method test_leave_iterate_through_select
+  self~parserOnly(( -
+    "Do Label out i = 1 By 1",   -
+    "  Select",                   -
+    "    When 1 Then Leave   Out",-
+    "    When 1 Then Iterate Out",-
+    "  End",                      -
+    "End"                         -
+  ))
+
+/******************************************************************************/
+/* SIGNAL to an existing label works.                                         */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/******************************************************************************/
+
+::Method test_signal_existing_label
+  self~parserOK(( -
+    "Signal ExistingLabel",       -
+    "ExistingLabel: Nop"          -
+  ))
+
+/******************************************************************************/
+/* Different expressions correctly checked inside BIFs.                       */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/* Uses parserOnly: x, y are uninitialized so Sign() would fail at runtime.  */
+/******************************************************************************/
+
+::Method test_bif_expression_arguments
+  self~parserOnly("Say sign(x - y)")
+  self~parserOnly("Say sign(x y)")
+
+/******************************************************************************/
+/* TRACE needs special handling because of the "?" prefix.                    */
+/* Reported by JLF. Fixed on 20250419.                                        */
+/* Uses parserOnly: "?a" activates interactive trace, which hangs.           */
+/******************************************************************************/
+
+::Method test_trace_question_prefix
+  self~parserOnly('Call Trace "?a"')
+
+/******************************************************************************/
+/* The END_OF_SOURCE marker (and the END_OF_CLAUSE after it) had a trailing   */
+/* blank in its position ("1 9 " instead of "1 9"): EndOfSource parsed it     */
+/* with a comma in the template. Seen in the output of elements.rex.          */
+/* Fixed on 20260930 (todo #24).                                              */
+/******************************************************************************/
+
+::Method test_end_of_source_position
+  el = .Rexx.Parser~new("eos-test", .Array~of('Say "Hi"'))~package~firstElement
+  Do While el \== .Nil
+    If el < .EL.END_OF_SOURCE Then Leave
+    el = el~next
+  End
+  self~assertFalse(el == .Nil, "END_OF_SOURCE not found")
+  -- Strict comparison: "=" would ignore the trailing blank
+  self~assertTrue("1 9" == el~from,      "END_OF_SOURCE~from is ["el~from"]")
+  self~assertTrue("1 9" == el~to,        "END_OF_SOURCE~to is ["el~to"]")
+  self~assertTrue("1 9" == el~next~from, "END_OF_CLAUSE~from is ["el~next~from"]")
+  self~assertTrue("1 9" == el~next~to,   "END_OF_CLAUSE~to is ["el~next~to"]")
+
+/******************************************************************************/
+/* A stem in a calculated ::CONSTANT: the expression is in no body, and the   */
+/* stem term used the body without checking it (97.1 inside the parser).     */
+/* Fixed on 20260930.                                                         */
+/******************************************************************************/
+
+::Method test_stem_in_calculated_constant
+  self~parserOK(( "::Class C", "::Constant K (s.)" ))
+  self~parserOK(( "::Class C", "::Constant K (x s.a s.)" ))
+
+/******************************************************************************/
+/* Issue #8: the error shows the clause in error, as ooRexx shows it after   */
+/* "*-*", and not the whole line. The expected texts are ooRexx's.            */
+/* Fixed on 20260930.                                                         */
+/******************************************************************************/
+
+::Method clauseInError
+  Use Strict Arg source
+  Do
+    .Rexx.Parser~new("clause-test", source)~package
+    Return "<no error>"
+  Catch co = User Rexx.Parser.Error
+    If co~additional~clause == "" Then Return "<no clause>"
+    Return co~additional~clause
+  Catch co = Syntax
+    Return "<not a parser error>"
+  End
+
+::Method checkClause
+  Use Strict Arg source, expected
+  got = self~clauseInError( source )
+  If source~isA(.Array) Then source = source~makeString("L", "|")
+  self~assertTrue(got == expected, source "-> ["got"], expected ["expected"]")
+
+::Method test_clause_in_error_issue8
+  -- Several clauses on a line: only the one in error, with its ";"
+  self~checkClause("say 1; say (",                     "say (")
+  self~checkClause("say 1; say 2 +; say 3",            "say 2 +;")
+  self~checkClause("  say 1;   say ) ; say 3",         "say ) ;")
+  self~checkClause("do i = 1 to 3; say i; end; end",   "end")
+  -- To the end of the line: trailing blanks and comments too
+  self~checkClause("say (   ",                         "say (   ")
+  self~checkClause("say 1 /* c */ + (  -- comment", -
+                   "say 1 /* c */ + (  -- comment")
+  self~checkClause('say "a;b" (',                      'say "a;b" (')
+  -- THEN and ELSE do not end a clause; a ";" does
+  self~checkClause("x=1; if x then say (",             "if x then say (")
+  self~checkClause("if 1 then; say (",                 "say (")
+  self~checkClause("if 1 then nop; else say (",        "else say (")
+  self~checkClause(("if 1", "then say ("),             "then say (")
+  self~checkClause("select; when 1 then say (; end",   "when 1 then say (;")
+  -- Labels: not shown, but for the errors on a label
+  self~checkClause("x=1 ; a: say (",                   "say (")
+  self~checkClause("do; x: nop; end",                  "x: nop;")
+  self~checkClause(("do", "  a: b: say (", "end"),     "a: b: say (")
+  self~checkClause("If 1; X: Then Nop",                "X: Then Nop")
+  -- ... also for the errors of the scanner (37.x), before the parser has
+  -- marked the labels
+  self~checkClause("a: b: say )",                      "say )")
+  self~checkClause('nop; "a" : x = 1 2 ]',             "x = 1 2 ]")
+  self~checkClause("x~m:(1))",                         "x~m:(1))")
+  -- Leading blanks and comments are not shown
+  self~checkClause("/* c */ say (",                    "say (")
+  self~checkClause(("if 1 then -- c", " say ("),       "say (")
+  -- Several lines: concatenated, with nothing in between
+  self~checkClause(("x = 1 +,", "  2 +,", "  ("),      "x = 1 +,  2 +,  (")
+  self~checkClause(("say 1 +, -- c", " ("),            "say 1 +, -- c (")
+  self~checkClause(("nop;say 1 /* multi", "line */ + ("), -
+                   "say 1 /* multiline */ + (")
+  -- Errors of the scanner
+  self~checkClause('say 1; x = "abc',                  'x = "abc')
+  self~checkClause(("x = 1 +,", ' "abc'),              'x = 1 +, "abc')
+  self~checkClause(("say 1; x = 1 +,", " 2 /* abc", "*/ + ("), -
+                   "x = 1 +, 2 /* abc*/ + (")
+  self~checkClause("nop; say a ` b; nop",              "say a `")
+  self~checkClause('nop; say "1 1"b; nop',             'say "1 1"b')
+  self~checkClause('nop; say "g"x; nop',               'say "g"x')
+  -- ... also when the clause, and the source, begins with it (it was 11.1)
+  self~checkClause('"01 "x',                           '"01 "x')
+  self~checkClause('" 01"x; say 1',                    '" 01"x')
+  -- Incomplete DO or SELECT (14.x): the last instruction
+  self~checkClause("Do; Nop; i = 1",                   "i = 1")
+  self~checkClause("Select; When 0 Then Say 1",        "Say 1")
+  -- Directives
+  self~checkClause("::class c inherit",                "::class c inherit")
+  self~checkClause(("say 1", "::routine r; say ("),    "say (")
+
+/******************************************************************************/
+/* 20.917 was placed at an unassigned variable ("NEXT"): the error had no     */
+/* line, and rxcheck failed. Fixed on 20260930.                               */
+/******************************************************************************/
+
+::Method test_20_917_position
+  Do
+    .Rexx.Parser~new("p", "this~length:*")~package
+    self~assertTrue(.False, "expected 20.917")
+    Return
+  Catch co = User Rexx.Parser.Error
+    error = co~additional
+    self~assertTrue(error~code == "20.917", "code is" error~code)
+    self~assertTrue(error~line == 1, "line is ["error~line"]")
+  End

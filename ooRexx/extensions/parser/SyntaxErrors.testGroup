@@ -1,0 +1,913 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* SyntaxErrors.testGroup - Parser checks for miscellaneous syntax errors     */
+/* ===================================================================        */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20260316    0.5  Migrated from ParserChecks.test to ooRexxUnit             */
+/* 20260928    0.7  A label before THEN (18.1, 18.2), in a block (47.x before */
+/*                  the clause after it), and before the END of a             */
+/*                  SELECT (47.4); 99.913; ::ATTRIBUTE, ::METHOD and          */
+/*                  ::ROUTINE options and EXTERNAL specifications; ::ANNOTATE */
+/*                  targets (99.945) and signed values; hex and binary        */
+/*                  groups; a continuation at the end of the source; EXPOSE   */
+/*                  and USE LOCAL with no early checks; the calls of the      */
+/*                  ::CONSTANT expressions.                                   */
+/* 20261001         A directive in the clause of a label (35.1 at "::").      */
+/* 20261110         ooRexx r13449: a repeated or conflicting directive        */
+/*                  keyword is 25.936 or 25.937 (bug 2048); ::OPTIONS FORM    */
+/*                  is 25.938 (bug 1966); USE ARG name followed by something  */
+/*                  else is 46.903 (46.902 is now for references).            */
+/* 20261113         ooRexx r13490: an END right after THEN or ELSE is 10.5 or */
+/*                  10.6 (bug 2024). 46.903 is bug 1960 (r13416).             */
+/* 20261119         The parser's errors are the condition USER                */
+/*                  REXX.PARSER.ERROR (THROW, RFE #31), with a                */
+/*                  Rexx.Parser.Error as ADDITIONAL, not SYNTAX 98.900        */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.SyntaxErrors.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "ParserTestCase.cls"
+
+::Class SyntaxErrors.testGroup Subclass ParserTestCase Public
+
+/******************************************************************************/
+/* Error 06 — Unmatched comment, unclosed string                              */
+/******************************************************************************/
+
+::Method test_error_06
+  self~parserError(06.001, ("Say 'Hello!' /*/*        ", -
+                       "*/i = i + 1              ", -
+                       "                         ", -
+                       "/* */                    "))
+  self~parserError(06.002, ("Say 'Hello!              ", -
+                       "i = i + 1                "))
+  self~parserError(06.003, ('Say "Hello!              ', -
+                       'Say i                    '))
+
+/******************************************************************************/
+/* Error 07 — SELECT errors                                                   */
+/******************************************************************************/
+
+::Method test_error_07
+  self~parserError(07.001,  "Select; End              ")
+  self~parserError(07.002,  "Select Case n; i = 1     ")
+  self~parserError(07.002,  "Select       ; i = 1     ")
+
+/******************************************************************************/
+/* Error 08 — THEN/ELSE without IF                                            */
+/******************************************************************************/
+
+::Method test_error_08
+  self~parserError(08.001,  "a = 2; Then Say n        ")
+  self~parserError(08.002,  "a = 2; Else Say n        ")
+
+/******************************************************************************/
+/* Error 09 — WHEN/OTHERWISE without SELECT                                   */
+/******************************************************************************/
+
+::Method test_error_09
+  self~parserError(09.001,  "a = 2; When 1 Then Say n ")
+  self~parserError(09.002,  "a = 2; Otherwise   Say n ")
+
+/******************************************************************************/
+/* Error 10 — END errors                                                      */
+/******************************************************************************/
+
+::Method test_error_10
+  self~parserError(10.001,  "a = 2; End               ")
+
+  self~parserError(10.002,  "Do   Label k i = 1 To 3; Say 'Hi';   End j")
+  self~parserError(10.002,  "Loop Label k i = 1 To 3; Say 'Hi';   End j")
+  self~parserError(10.002,  "Do           i = 1 To 3; Say 'Hi';   End j")
+  self~parserError(10.002,  "Loop         i = 1 To 3; Say 'Hi';   End j")
+  self~parserError(10.003,  "Do;   Say HI; End j")
+  self~parserError(10.003,  "Loop; Say HI; End j")
+  self~parserError(10.004,  "Select Label l; When 1 Then Say Nop; End j")
+
+  -- An END right after THEN or ELSE (bug #2024, ooRexx r13490; it was 10.1,
+  -- and "Do; If 0 Then Nop; Else; End" ran)
+  self~parserError(10.005,  "If 1 Then End")
+  self~parserError(10.005,  "Do; If 1 Then; End")
+  self~parserError(10.005,  ("Do; If 1 Then", "End"))
+  self~parserError(10.005,  "Select; When 1 Then End")
+  self~parserError(10.005,  "Select; When 1 Then; End")
+  self~parserError(10.005,  "Do; If 1 Then Nop; Else If 2 Then; End")
+  self~parserError(10.005,  "Do; If 1 Then End x")
+  self~parserError(10.006,  "If 1 Then Nop; Else End")
+  self~parserError(10.006,  "Do; If 0 Then Nop; Else; End")
+  self~parserError(10.006,  ("Do; If 0 Then Nop; Else", "End"))
+  self~parserError(10.006,  "Do; If 1 Then Do; End; Else; End")
+  self~parserError(10.006,  "Do; If 1 Then If 2 Then Nop; Else; End")
+
+  self~parserError(10.007,  "Select; When 1 Then Say Nop; End j")
+
+/******************************************************************************/
+/* Error 13 — Invalid character                                               */
+/******************************************************************************/
+
+::Method test_error_13
+  self~parserError(13.001,  "i = @")
+
+/******************************************************************************/
+/* Error 14 — Incomplete DO/SELECT/IF/LOOP                                    */
+/******************************************************************************/
+
+::Method test_error_14
+  self~parserError(14.001,  "Do; Nop; i = 1                             ")
+  self~parserError(14.001,  "Do Label x; Nop                            ")
+  self~parserError(14.005,  "Do 3; Nop                                  ")
+  self~parserError(14.005,  "Do i = 1 To 2; Nop                         ")
+  self~parserError(14.005,  "Do Forever; Nop                            ")
+  self~parserError(14.005,  "Do While a; Nop                            ")
+  self~parserError(14.002,  "Select; When 0 Then Say 1                  ")
+  self~parserError(14.003,  "If a; Then                                 ")
+  self~parserError(14.003,  "Select Case a; When 'A'; Then              ")
+  self~parserError(14.004,  "If a Then Nop; Else                        ")
+  self~parserError(14.005,  "Loop; Nop                                  ")
+  self~parserError(14.901,  "Select; When 0 Then Nop; Otherwise Say Ugh ")
+
+/******************************************************************************/
+/* Error 15 — Invalid hex/binary string                                       */
+/******************************************************************************/
+
+::Method test_error_15
+  self~parserError(15.001,  "x = 'FE 'X")
+  self~parserError(15.001,  "x = ' FE'X")
+  self~parserError(15.002,  "b = '11 'b")
+  self~parserError(15.002,  "b = ' 11'b")
+  self~parserError(15.003,  "X = '013BEFh88'x")
+  self~parserError(15.004,  "B = '0120001'B")
+  self~parserError(15.005,  "x = 'abc def'X")
+  self~parserError(15.006,  "B = '11000 00011'B")
+
+/******************************************************************************/
+/* Error 18 — THEN/WHEN expected                                              */
+/******************************************************************************/
+
+::Method test_error_18
+  self~parserError(18.001,  "If a = b; Say 2")
+  self~parserError(18.002,  "Select; When 1; Nop")
+
+/******************************************************************************/
+/* Error 19 — Expected string or symbol                                       */
+/******************************************************************************/
+
+::Method test_error_19
+  self~parserError(19.002,  "Call                    *")
+  self~parserError(19.003,  "Call   On Error    Name *")
+  self~parserError(19.003,  "Signal On Error    Name *")
+  self~parserError(19.003,  "Call   On User pop Name *")
+  self~parserError(19.003,  "Signal On User pop Name *")
+  self~parserError(19.004,  "Signal")
+
+  self~parserError(19.901,  "Say hi; ::Class")
+  self~parserError(19.902,  "Say hi; ::Class C; ::Method")
+  self~parserError(19.903,  "Say hi; ::Routine")
+  self~parserError(19.904,  "Say hi; ::Requires")
+  self~parserError(19.905,  "Say hi; ::Attribute a external")
+  self~parserError(19.905,  "Say hi; ::Method M External")
+  self~parserError(19.906,  "Say hi; ::Class C Metaclass")
+  self~parserError(19.907,  "Say hi; ::Class C Subclass")
+  self~parserError(19.908,  "Say hi; ::Class C Inherit")
+  self~parserError(19.909,  "Say hi; Say a~")
+
+  self~parserError(19.913,  "::Class C MixinClass")
+  self~parserError(19.914,  "::Attribute *")
+  self~parserError(19.915,  "::Constant *")
+  self~parserError(19.916,  "::Constant C *")
+  self~parserError(19.917,  "::Options digits *")
+  self~parserError(19.918,  "::Options fuzz *")
+  self~parserError(19.919,  "::Options trace *")
+  self~parserError(19.920,  "::Resource *")
+  self~parserError(19.921,  "::Resource R END *")
+
+  self~parserError(19.923,  "::Annotate package kk *")
+  self~parserError(19.924,  "::Annotate package kk")
+  self~parserError(19.925,  "::Class C; ::Annotate class *")
+
+/******************************************************************************/
+/* Error 20 — Expected symbol                                                 */
+/******************************************************************************/
+
+::Method test_error_20
+  self~parserError(20.901,  "Drop *")
+  self~parserError(20.902,  "Expose")
+  self~parserError(20.903,  "Parse")
+  self~parserError(20.904,  "Parse Var *")
+  self~parserError(20.905,  "Numeric *")
+  self~parserError(20.906,  "Drop (*")
+  self~parserError(20.907,  "Leave *")
+  self~parserError(20.908,  "Iterate *")
+  self~parserError(20.909,  "Do; End *")
+
+  self~parserError(20.911,  "Call   On  *")
+  self~parserError(20.911,  "Signal On  *")
+  self~parserError(20.912,  "Call   Off *")
+  self~parserError(20.912,  "Signal Off *")
+
+  self~parserError(20.914,  "Raise")
+  self~parserError(20.915,  "Call   On  User *")
+  self~parserError(20.915,  "Signal On  User *")
+  self~parserError(20.915,  "Call   Off User *")
+  self~parserError(20.915,  "Signal Off User *")
+  self~parserError(20.916,  "::*")
+  self~parserError(20.917,  "this~length:*")
+  self~parserError(20.918,  "Do     Label *")
+  self~parserError(20.918,  "Loop   Label *")
+  self~parserError(20.918,  "Select Label *")
+  self~parserError(20.919,  "::Annotate package *")
+  self~parserError(20.920,  "::Requires a NameSpace *")
+
+  self~parserError(20.922,  "Call ah:*")
+  self~parserError(20.923,  "a = b + c:*")
+  self~parserError(20.924,  "::Annotate *")
+  self~parserError(20.925,  "::Options form *")
+  self~parserError(20.926,  "::Attribute a Delegate *")
+  self~parserError(20.926,  "::Method m Delegate *   ")
+  self~parserError(20.927,  "::Method M; Use Local * ")
+
+  self~parserError(20.929,  "Do   With Index *")
+  self~parserError(20.929,  "Loop With Index *")
+  self~parserError(20.929,  "Do   With Item  *")
+  self~parserError(20.929,  "Loop With Item  *")
+
+  self~parserError(20.930,  "a = >a.2")
+  self~parserError(20.930,  "a = >*")
+  self~parserError(20.931,  "Use Arg >a.2")
+  self~parserError(20.931,  "Use Arg >*")
+  self~parserError(20.932,  "Address COMMAND With Input stem c.2")
+  self~parserError(20.933,  "Address COMMAND With")
+  self~parserError(20.934,  "Do   counter *")
+  self~parserError(20.934,  "Loop counter *")
+
+/******************************************************************************/
+/* Error 21 — Extra data on end of clause                                     */
+/******************************************************************************/
+
+::Method test_error_21
+  self~parserError(21.901,  "Nop pop")
+
+  self~parserError(21.903,  "Call    On  Error Name x *")
+  self~parserError(21.903,  "Signal  On  Error Name x *")
+  self~parserError(21.904,  "Call    Off Error pop")
+  self~parserError(21.904,  "Signal  Off Error pop")
+  self~parserError(21.905,  "Signal  label extra")
+  self~parserError(21.906,  "Trace   ?a    extra")
+  self~parserError(21.907,  "Leave   label extra")
+  self~parserError(21.908,  "Iterate label extra")
+  self~parserError(21.909,  "End     label extra")
+
+  self~parserError(21.911,  "Numeric Form engineering *")
+
+  self~parserError(21.913,  "::Constant C D E")
+  self~parserError(21.914, ('::Resource R end "::END" x', -
+                       "x",                          -
+                       "::END"))
+
+/******************************************************************************/
+/* Error 25 — Invalid subkeyword                                              */
+/******************************************************************************/
+
+::Method test_error_25
+  self~parserError(25.001,  "Call   On  Nope")
+  self~parserError(25.002,  "Call   Off Nope")
+  self~parserError(25.003,  "Signal On  Aww")
+  self~parserError(25.004,  "Signal Off Aww")
+
+  self~parserError(25.011,  "Numeric Form feeble")
+  self~parserError(25.012,  "Parse CaseLess me")
+  self~parserError(25.012,  "Parse me")
+  self~parserError(25.012,  "Parse Upper me")
+
+  self~parserError(25.015,  "Numeric environment")
+
+  self~parserError(25.017,  "Procedure Small")
+
+  self~parserError(25.901,  "::Class C very big")
+  self~parserError(25.902,  "::Method method method")
+  self~parserError(25.903,  "::Routine ROARR! GRRR!")
+  self~parserError(25.904,  "::Requires some Library *")
+  self~parserError(25.904,  "::Requires not good")
+  self~parserError(25.904,  "::Requires a *")
+  self~parserError(25.904,  "::Requires something NameSpace too long")
+  self~parserError(25.905,  "Use your brain")
+  self~parserError(25.906,  "Raise Once")
+  self~parserError(25.907,  "Raise LostDigits now")
+  self~parserError(25.908,  "Raise LostDigits Description (one) Description (two)")
+  self~parserError(25.909,  "Raise lostdigits additional (a) array (b)")
+
+  self~parserError(25.911,  "Raise LostDigits Exit 1 Return 2")
+  self~parserError(25.912,  "Guard On blah")
+  self~parserError(25.913,  "Guard us")
+  self~parserError(25.914,  "Call   On Error  severe")
+  self~parserError(25.915,  "Signal On Syntax errors")
+  self~parserError(25.916,  "Forward backward")
+  self~parserError(25.917,  "Forward to (one) to (two)")
+  self~parserError(25.918,  "Forward arguments (a) array (b)")
+  self~parserError(25.919,  "Forward Continue Continue")
+
+  self~parserError(25.921,  "Forward class (a) class (b)")
+  self~parserError(25.922,  "Forward message (m) message (n)")
+  self~parserError(25.923,  "Select us")
+  self~parserError(25.924,  "::Options Tralfamadore")
+  self~parserError(25.925,  "::Attribute A is nice")
+  self~parserError(25.926,  "::Resource very big")
+  self~parserError(25.927,  "::Options NoValue is unacceptable")
+  self~parserError(25.928,  "::Annotate my words")
+  self~parserError(25.929,  "Use Strict Rules")
+  self~parserError(25.930,  'Address COMMAND "C" With Input Stem s. Input Stem t.')
+  self~parserError(25.931,  'Address COMMAND "C" With Output Stem s. Output Stem t.')
+  self~parserError(25.932,  'Address COMMAND "C" With Error Stem s. Error Stem t.')
+  self~parserError(25.933,  'Address COMMAND "C" With Input Very fast')
+  self~parserError(25.934,  'Address COMMAND "C" With gleeful joy')
+
+/******************************************************************************/
+/* Error 26 — Invalid whole number                                            */
+/******************************************************************************/
+
+::Method test_error_26
+  self~parserError(26.004,  "Parse Var v 12.2")
+  self~parserError(26.005,  "::Options digits many")
+  self~parserError(26.006,  "::Options fuzz frizch")
+
+/******************************************************************************/
+/* Error 27 — DO/LOOP syntax errors                                           */
+/******************************************************************************/
+
+::Method test_error_27
+  self~parserError(27.001,  "Do While 1 Until 0")
+
+  self~parserError(27.901,  "Do Forever more")
+  self~parserError(27.902,  "Do ubt = 1 By 2 By 3")
+  self~parserError(27.902,  "Do ubt = 1 For 2 For 3")
+  self~parserError(27.902,  "Do with index one index two over me")
+  self~parserError(27.902,  "Do with item one item two over me")
+  self~parserError(27.902,  "Do a over b for 1 for 2")
+  self~parserError(27.902,  "Do ubt = 1 To 2 To 3")
+  self~parserError(27.902,  "Do with index i over me for 1 for 2")
+
+  self~parserError(27.904,  "Do With Item A *")
+  self~parserError(27.904,  "Do With Index I")
+
+  self~parserError(27.905,  "Do label l counter c")
+  self~parserError(27.905,  "Do counter c")
+
+/******************************************************************************/
+/* Error 28 — LEAVE/ITERATE target errors                                     */
+/******************************************************************************/
+
+::Method test_error_28
+  self~parserError(28.003,  "Do j = 1 By 1; Leave k; End")
+  self~parserError(28.004,  "Do j = 1 By 1; Iterate k; End")
+  self~parserError(28.005, ("Do Label l1",                 -
+                       "  Select label l1",           -
+                       "    When 1 Then Do Label l2", -
+                       "      If 1 then Do Label l3", -
+                       "        Iterate l1",          -
+                       "      End",                   -
+                       "    End",                     -
+                       "  End",                       -
+                       "End"))
+
+::Method test_iterate_28_5_no_early_checks
+  -- ITERATE naming a SELECT or a simple DO is 28.5 when it runs, as in
+  -- ooRexx: with no early checks, it parses, and its ~iteration is the
+  -- block it names (a compiler raises the 28.5).
+  sources = .Array~of(                                              -
+    .Array~of( "Do Label b", "  Iterate b", "End" ),                -
+    .Array~of( "Select Label b", "  When 1 Then Iterate b", "End" ), -
+    .Array~of( "If 0 Then Do Label b", "  Iterate b", "End" ),      -
+    .Array~of( "Do Label b", "  Do i = 1 To 2", "    Iterate b",    -
+      "  End", "End" ) )
+  Do source Over sources
+    self~assertEquals( "", ParseWithNoOptions( source ), -
+      "No early checks:" source~makeString( "L", "; " ) )
+  End
+  package = .Rexx.Parser~new( "", sources[1] )~package
+  do = package~prolog~body~instructions[1]
+  iterate = do~instructions[1]
+  self~assertTrue( iterate~isA( .Iterate.Instruction ), "An ITERATE" )
+  self~assertTrue( iterate~iteration == do~doClause, -
+    "The target of the ITERATE is the simple DO" )
+
+/******************************************************************************/
+/* Error 31 — Invalid variable name                                           */
+/******************************************************************************/
+
+::Method test_error_31
+  self~parserError(31.002,  "Do 2a = 1")
+  self~parserError(31.002,  "Do Counter 2a Forever")
+  self~parserError(31.002,  "Drop 2a")
+  self~parserError(31.002,  "Do With index 2a")
+  self~parserError(31.002,  "Do With item 2a")
+  self~parserError(31.002,  "Parse Var 2a")
+  self~parserError(31.002,  "Use Arg 3")
+  self~parserError(31.003,  "Use Arg .aa")
+  self~parserError(31.003,  "Parse Var .a")
+  self~parserError(31.003,  "Do With item .a")
+  self~parserError(31.003,  "Do With index .a")
+  self~parserError(31.003,  "Drop .a")
+  self~parserError(31.003,  "Do Counter .a Forever")
+  self~parserError(31.003,  "Do .a = 1")
+  -- Assignments to a constant symbol (todo #26)
+  self~parserError(31.002,  "1 = 2")
+  self~parserError(31.002,  "3D = 5")
+  self~parserError(31.002,  "1.5 = 2")
+  self~parserError(31.002,  "1 += 2")
+  self~parserError(31.003,  ".a = 1")
+  self~parserError(31.003,  ".nil = 1")
+
+/******************************************************************************/
+/* Error 35 — Invalid expression                                              */
+/******************************************************************************/
+
+::Method test_error_35
+  self~parserError(35.001,  "a==b")
+  self~parserError(35.001,  "Say a [2]")
+  self~parserError(35.001,  "Use Arg a = +")
+  self~parserError(35.001,  "Raise Novalue Return +")
+  self~parserError(35.001,  "a[2] +=")
+  self~parserError(35.001,  "Forward Message +")
+  self~parserError(35.001,  "Address COMMAND With Input Using +")
+
+  self~parserError(35.904,  "Do i = ")
+  self~parserError(35.905,  "Do i = 1 By")
+  self~parserError(35.906,  "Do i = 1 To")
+  self~parserError(35.907,  "Do i = 1 For")
+  self~parserError(35.907,  "Do c over (1,2) for")
+  self~parserError(35.907,  "Do With index ix over o for")
+
+  self~parserError(35.911,  "Do c Over")
+  self~parserError(35.911,  "Do with index ix Over")
+  self~parserError(35.912,  "Interpret")
+  self~parserError(35.913,  "Options")
+
+  self~parserError(35.915,  "Signal Value")
+  self~parserError(35.916,  "Trace Value")
+  self~parserError(35.917,  "Numeric Form Value")
+  self~parserError(35.918,  "x =")
+
+  self~parserError(35.922,  "Raise NoValue Description")
+  self~parserError(35.923,  "Raise NoValue Additional")
+  self~parserError(35.924,  "Forward Array")
+  self~parserError(35.925,  "Forward To")
+  self~parserError(35.926,  "Forward Arguments")
+  self~parserError(35.927,  "Forward Message")
+  self~parserError(35.928,  "Forward Class")
+  self~parserError(35.929,  "If a, ,c  Then d")
+  self~parserError(35.929,  "If a,b,c, Then d")
+
+  self~parserError(35.930,  "Use arg a = 12 b")
+
+  self~parserError(35.933,  "Select Case")
+
+  self~parserError(35.935,  "Address COMMAND With Input Stream")
+
+/******************************************************************************/
+/* Error 36 — Unmatched left parenthesis/bracket                              */
+/******************************************************************************/
+
+::Method test_error_36
+  self~parserError(36.901,  "a(b")
+  self~parserError(36.902,  "a[b")
+  self~parserError(36.901,  "Say (1")
+  self~parserError(36.901,  "Say (a b")
+  self~parserError(36.901,  "Say (1 -")
+  self~parserError(36.901,  "Say (1,")
+  self~parserError(36.901,  "x = f(")
+  self~parserError(36.901,  "Call (")
+  self~parserError(36.901,  "Do While (1; End")
+
+/******************************************************************************/
+/* An unclosed "(": what it holds is diagnosed first, as in ooRexx            */
+/******************************************************************************/
+
+::Method test_unclosed_parenthesis
+  self~parserError(35.001,  "Say (")
+  self~parserError(35.001,  "Say (;")
+  self~parserError(35.001,  "Say ((")
+  self~parserError(35.001,  "Say (-")
+  self~parserError(35.001,  "Say (,")
+  self~parserError(35.001,  "Say 1 + (")
+  self~parserError(35.001,  "Say (1 +")
+  self~parserError(35.001,  "Say (1 ||")
+  self~parserError(35.001,  "Say (1 +;")
+  self~parserError(35.001,  "x = f(1 *")
+  self~parserError(35.001,  "Say [")
+  self~parserError(35.901,  "Say (+")
+  self~parserError(35.901,  "Say (1 + +")
+  self~parserError(35.001,  "Say (1 + -")
+
+/******************************************************************************/
+/* Error 37 — Unexpected right paren/bracket                                  */
+/******************************************************************************/
+
+::Method test_error_37
+  self~parserError(37.002,  "a[b)")
+  self~parserError(37.002,  "a + b )")
+
+  self~parserError(37.901,  "a(b]")
+  self~parserError(37.901,  "a + b ]")
+
+/******************************************************************************/
+/* Error 38 — Parse template errors                                           */
+/******************************************************************************/
+
+::Method test_error_38
+  self~parserError(38.001,  "Parse Var x *")
+  self~parserError(38.002,  "Parse Var x +*")
+  self~parserError(38.003,  "Parse Value")
+
+/******************************************************************************/
+/* Error 46 — Unmatched left paren in var list                                */
+/******************************************************************************/
+
+::Method test_error_46
+  self~parserError(46.901,  "Drop a (b")
+  -- ooRexx r13416 (bug #1960): after a name, 46.903; after a reference, 46.902. The
+  -- token is the one after the blank.
+  self~parserError(46.903,  "Use Arg a, b *")
+  self~parserError(46.903,  "Use Arg a b")
+  self~parserError(46.903,  "Use Arg a~b c")
+  self~parserError(46.903,  "Use Strict Arg a ... b")
+  self~parserError(46.902,  "Use Arg > a b")
+  self~parserError(46.902,  "Use Arg < a *")
+  self~parserError(35.930,  "Use Arg a = (1) b")
+  self~parserOK(            "Use Arg a = (1), b")
+
+/******************************************************************************/
+/* Error 47 — Labels in DO/LOOP/IF/SELECT blocks                              */
+/******************************************************************************/
+
+::Method test_error_47
+  self~parserError(47.002,  "Do; Nop; X: End")
+  self~parserError(47.002,  "Do; X: Nop; End")
+  self~parserError(47.002,  "Loop; Nop; X: End")
+  self~parserError(47.002,  "Loop; X: Nop; End")
+  self~parserError(47.003,  "If 1 Then; X: Nop")
+
+  self~parserError(47.004,  "Select;    When 1 Then; X: Nop;                             End")
+  self~parserError(47.004,  "Select;    When 1 Then     Nop;    When 1     Then; X: Nop; End")
+  self~parserError(47.004,  "Select; X: When 1 Then     Nop;                             End")
+  self~parserError(47.004,  "Select;    When 1 Then     Nop; X: When 1     Then     Nop; End")
+
+/******************************************************************************/
+/* Error 89 — USE ARG errors                                                  */
+/******************************************************************************/
+
+::Method test_error_89
+  self~parserError(89.001,  "Use Arg a, +")
+
+/******************************************************************************/
+/* Error 98 — EXPOSE / USE LOCAL errors                                       */
+/******************************************************************************/
+
+::Method test_error_98
+  self~parserError(98.992,  "Expose x")
+  self~parserError(98.993,  "Use Local l")
+
+/******************************************************************************/
+/* Error 99 — Miscellaneous second-pass and directive errors                   */
+/******************************************************************************/
+
+::Method test_error_99_duplicate_names
+  self~parserError(99.901,  '::Class C; ::Class  C Public')
+  self~parserError(99.901,  '::Class C; ::Class "c"')
+  self~parserError(99.902,  "::Class C; ::Method M Class; ::Method M Class")
+  self~parserError(99.902,  "::Class C; ::Method M; ::Method M ")
+  self~parserError(99.902,  "::Method M; ::Method  M ")
+  self~parserError(99.902,  '::Method M; ::Method "m"')
+  self~parserError(99.903,  '::Routine repetitious; ::Routine repetitious')
+  self~parserError(99.903,  '::Routine  repetitious; ::Routine "repetitious"')
+
+::Method test_error_99_directives
+  self~parserError(99.905,  "::Method M Class")
+  self~parserError(99.906,  "::Constant c (1+2)")
+  self~parserError(99.907,  '::Method M; Say "Hi"; Expose a b c')
+
+  self~parserError(99.910,  '::Method M; Say "Hi"; Use Local x')
+
+  self~parserError(99.916,  "::Potato")
+  self~parserError(99.917,  '::Routine r external "library rxmath RxCalcSqrt xx"')
+
+  self~parserError(99.925,  '::Attribute "test "')
+
+  self~parserError(99.930,  "Use Arg a,...,b")
+  self~parserError(99.931,  '::Class C; ::Method A Class; ::Attribute A Get Class; Return 1')
+  self~parserError(99.931,  '::Attribute A Get; Return 1; ::Attribute A Get; Return 2')
+  self~parserError(99.931,  '::Class C; ::Method A; ::Attribute A Get; Return 1')
+  self~parserError(99.931,  '::Class C; ::Method "A=" Class; ::Attribute A Set Class; Return 1')
+  self~parserError(99.931,  '::Attribute A Set; Return 1; ::Attribute A Set; Return 2')
+  self~parserError(99.931,  '::Class C; ::Method "A="; ::Attribute A Set; Return 1')
+  self~parserError(99.931,  '::Attribute  A; ::Attribute "a"')
+  self~parserError(99.932,  '::Class Class; ::Method C Class; Say "Hi"; ::Constant C Two')
+  self~parserError(99.932,  '::Constant C One; ::Constant C Two')
+  self~parserError(99.932,  '::Class Class; ::Method C; Say "Hi"; ::Constant C Two')
+  self~parserError(99.932,  '::Constant  C  12; ::Constant "c" 14')
+  self~parserError(99.933,  '::Class C; ::Method M Abstract; Say "Hi!"')
+  self~parserError(99.934,  '::Method M Attribute; Say "Hi!"')
+  self~parserError(99.935,  '::Class C; ::attribute top set external "LIBRARY ooshapes rect_setTop"; Say "Hi!"')
+  self~parserError(99.936,  '::Class C; ::Method Init External "LIBRARY rxregexp RegExp_Init"; Say "Hi!"')
+  self~parserError(99.937,  '::Attribute A; Say "Hi!"')
+  self~parserError(99.938,  '::Constant C;  Say "Hi!"')
+  self~parserError(99.939, ('::Routine r external "LIBRARY rxmath RxCalcPi"', 'Say "Hi!"'))
+  self~parserError(99.940, ('::Attribute a get abstract', 'Say "Hi!"'))
+
+::Method test_error_99_resources
+  self~parserError(99.942, ('::Resource r end pp', -
+                       'x',                   -
+                       'PP',                  -
+                       '',                    -
+                       '::Resource r',        -
+                       'y',                   -
+                       '::END'))
+  self~parserError(99.942, ('::Resource r end pp', -
+                       'x',                   -
+                       'PP',                  -
+                       '',                    -
+                       '::Resource "r"',      -
+                       'y',                   -
+                       '::END'))
+  self~parserError(99.943, ('::Resource r end pp','x'))
+  self~parserError(99.944,  "::Requires R namespace rexx")
+
+  self~parserError(99.946,  '::Method M Delegate z; Say "Hello"')
+  self~parserError(99.947,  '::Attribute A get Delegate z; Say "Hello"')
+  self~parserError(99.948,  "Use local a.2")
+  self~parserError(99.950,  "Use Arg >a = 4")
+
+/******************************************************************************/
+/* Multi-line error tests (migrated from tests/errormessages/)                */
+/******************************************************************************/
+
+::Method test_multiline_error_47_003
+  -- Label in ELSE clause (47.003.else.instruction.rexx)
+  self~parserError(47.003, ("If 1", "Then", "Nop", "Else", "X: Nop"))
+  -- Known divergence: interpreter says found "ELSE", parser says found "X".
+  -- Same error code (47.003), but different label in the message.
+  -- (47.003.else.clause.rexx)
+  -- self~parserError(47.003, ("If 1", "Then", "Nop", "X: Else", "Nop"))
+  -- A label before THEN: the THEN clause is missing, as in ooRexx
+  -- (47.003.then.clause.rexx).
+  self~parserError(18.001, ("If 1", "X: Then", "Nop"))
+  self~parserError(18.001, "If 1; X: Then Nop")
+
+::Method test_multiline_error_47_004
+  -- A label before THEN: the THEN clause is missing, as in ooRexx.
+  -- (47.004.then.clause.1.rexx)
+  self~parserError(18.002, ("Select", "  When 1 ", "  X: Then Nop", "End"))
+  -- (47.004.then.clause.n.rexx)
+  self~parserError(18.002, ("Select", "  When 1 Then Nop", "  When 1 ", "  X: Then Nop", "End"))
+  -- A label before the END of a SELECT (with or without OTHERWISE).
+  self~parserError(47.004, "Select; When 1 Then Nop; X: End")
+  self~parserError(47.004, "Select; When 1 Then Nop; Otherwise; X: End")
+  -- In a block, a label is an error before the clause after it is parsed.
+  self~parserError(47.002, "Do; X: Say (; End")
+  self~parserError(47.003, "If 1 Then; X: Say (")
+  self~parserError(47.004, "Select; When 1 Then Nop; Otherwise; X: Say (; End")
+  self~parserError(18.002, "Select; When 1; X: Then Say (; End")
+
+::Method test_multiline_error_99_913
+  -- GUARD WHEN with no reference to an exposed variable (99.913.expose.rexx)
+  self~parserError(99.913, ("::Method M", "  Expose a", "  Guard On when b > 0"))
+  self~parserError(99.913, ("::Method M", "  Guard On when b > 0"))
+  self~parserError(99.913, ("::Method M", "  Use Local b", "  Guard On when b > 0"))
+  self~parserError(99.913, ("::Method M", "  Use Local", "  Guard On when rc > 0"))
+  self~parserError(99.913, ("::Method M", "  Expose (a)", "  Guard On when a > 0"))
+  self~parserError(99.913, ("::Method M", "  Expose a.b", "  Guard On when a.b > 0"))
+  self~parserError(99.913, ("::Method M", "  Expose a", "  Guard Off when 1"))
+  self~parserOK(("::Method M", "  Expose a", "  Guard On when a > 0"))
+  self~parserOK(("::Method M", "  Expose a.", "  Guard On when a.b > 0"))
+  self~parserOK(("::Method M", "  Expose i", "  Guard On when z.i > 0"))
+  self~parserOK(("::Method M", "  Use Local b", "  Guard On when a > 0"))
+  self~parserOK(("::Method M", "  Expose a", "  Guard On when 1, f(a)"))
+
+::Method test_directive_options_v07
+  -- ::ATTRIBUTE: ABSTRACT, DELEGATE and EXTERNAL exclude each other
+  -- (25.937 since ooRexx r13404, bug 2048; was 25.925).
+  self~parserError(25.937, "::Class C; ::Attribute x Delegate t External 'LIBRARY l'")
+  self~parserError(25.937, "::Class C; ::Attribute x External 'LIBRARY l' Delegate t")
+  self~parserError(25.937, "::Class C; ::Attribute x Abstract External 'LIBRARY l'")
+  self~parserError(25.937, "::Class C; ::Attribute x Delegate t Abstract")
+  -- The DELEGATE target is a symbol; EXTERNAL needs a string.
+  self~parserError(20.926, "::Class C; ::Attribute x Delegate 't'")
+  self~parserError(20.926, "::Class C; ::Method m Delegate 't'")
+  self~parserError(19.905, "::Class C; ::Attribute x External abc")
+  self~parserError(19.905, "::Class C; ::Attribute x External")
+  self~parserError(19.905, "::Routine R External")
+  self~parserError(19.905, "::Routine R External abc")
+  -- The EXTERNAL specifications.
+  self~parserError(99.917, "::Class C; ::Attribute x External ''")
+  self~parserError(99.917, "::Class C; ::Attribute x Get External 'foo bar'")
+  self~parserError(99.917, "::Class C; ::Attribute x Set External 'LIBRARY a b c'")
+  self~parserError(99.917, "::Class C; ::Method m External ''")
+  self~parserError(99.917, "::Class C; ::Method m External 'LIBRARY'")
+  self~parserError(99.917, "::Class C; ::Method m External 'foo bar'; Say 1")
+  self~parserError(99.917, "::Routine R External 'LIBRARY'")
+  self~parserError(99.917, "::Routine R External 'REGISTERED'")
+  self~parserError(99.917, "::Routine R External 'lib x'")
+  -- The body errors go first with ATTRIBUTE (as in ooRexx).
+  self~parserError(99.937, "::Class C; ::Attribute x External 'foo'; Say 1")
+  self~parserError(99.935, "::Class C; ::Attribute x Get External 'foo'; Say 1")
+  self~parserError(99.934, "::Class C; ::Method m Attribute External 'foo'; Say 1")
+
+::Method test_directive_keywords_2048
+  -- ooRexx r13404 (bug 2048): a keyword given twice is 25.936; one that
+  -- conflicts with another of the same option, 25.937.
+  self~parserError(25.936, "::Class C Public Public")
+  self~parserError(25.937, "::Class C Public Private")
+  self~parserError(25.936, "::Class C Abstract Abstract")
+  self~parserError(25.937, "::Class C Subclass Object Mixinclass Object")
+  self~parserError(25.936, "::Class C Metaclass Class Metaclass Class")
+  self~parserError(25.936, "::Class C; ::Method m Class Class")
+  self~parserError(25.937, "::Class C; ::Method m Public Package")
+  self~parserError(25.937, "::Class C; ::Method m Guarded Unguarded")
+  self~parserError(25.937, "::Class C; ::Method m Protected Unprotected")
+  self~parserError(25.936, "::Class C; ::Method m Attribute Attribute")
+  self~parserError(25.937, "::Class C; ::Method m External 'LIBRARY l' Abstract")
+  self~parserError(25.936, "::Class C; ::Method m Delegate t Delegate 'u'")
+  self~parserError(25.937, "::Class C; ::Method m public PRIVATE")
+  self~parserError(25.937, "::Class C; ::Attribute x Get Set")
+  self~parserError(25.936, "::Class C; ::Attribute x Class Class")
+  self~parserError(25.936, "::Class C; ::Attribute x Package Package")
+  self~parserError(25.936, "::Class C; ::Attribute x External 'LIBRARY l' External 'LIBRARY l'")
+  self~parserError(25.937, "::Routine r Public Private")
+  self~parserError(25.936, "::Routine r External 'LIBRARY l' External 'LIBRARY l'")
+  self~parserError(25.936, "::Requires 'x' Library Library")
+  self~parserError(25.937, "::Requires 'x' Namespace n Library")
+  self~parserError(25.937, "::Requires 'x' Library Namespace n")
+  self~parserError(25.936, "::Requires 'x' Namespace n Namespace m")
+  -- An unknown keyword keeps its code.
+  self~parserError(25.902, "::Class C; ::Method m Public Bogus Private")
+  self~parserError(25.904, "::Requires 'x' Namespace n Bogus")
+  -- The keywords are read before CLASS is said to need a ::CLASS (99.905)
+  -- and before the EXTERNAL specification of a routine is checked (99.917).
+  self~parserError(25.936, "::Attribute x Class Class")
+  self~parserError(25.936, "::Method m Class Class")
+  self~parserError(99.905, "::Attribute x Class Get")
+  self~parserError(25.936, "::Routine r External 'bad' External 'LIBRARY m'")
+  self~parserError(99.917, "::Routine r External 'bad' Public")
+  -- ooRexx r13411 (bug 1966): ::OPTIONS FORM is 25.938 (25.11 is NUMERIC's).
+  self~parserError(25.938, "::Options Form Bogus")
+  self~parserError(25.938, "::Options Digits 10 Form Bogus")
+  self~parserOK(           "::Options Form Engineering")
+
+::Method test_annotate_v07
+  -- The target must be defined before (99.945).
+  self~parserError(99.945, "::Annotate Class Foo a 1")
+  self~parserError(99.945, "::Annotate Class Foo; ::Class Foo")
+  self~parserError(99.945, "::Annotate Routine R; ::Routine R")
+  self~parserError(99.945, "::Annotate Method M")
+  self~parserError(99.945, "::Class A; ::Method M; ::Class B; ::Annotate Method M")
+  self~parserError(99.945, "::Class A; ::Method M; ::Annotate Constant M")
+  self~parserError(99.945, "::Class A; ::Method M; ::Annotate Attribute M")
+  self~parserError(99.945, "::Method M; ::Annotate Constant M")
+  self~parserOK("::Class Foo; ::Annotate Class Foo a 1")
+  self~parserOK("::Routine R; ::Annotate Routine R x y")
+  self~parserOK("::Class A; ::Method M Class; ::Annotate Method M")
+  self~parserOK("::Class A; ::Constant M 1; ::Annotate Constant M")
+  self~parserOK("::Class A; ::Constant M 1; ::Annotate Method M")
+  self~parserOK("::Class A; ::Attribute M Set; ::Annotate Attribute M")
+  self~parserOK("::Class A; ::Attribute M Class Get; ::Annotate Attribute M")
+  self~parserOK("::Class A; ::Method M Attribute; ::Annotate Attribute M")
+  self~parserOK("::Attribute M; ::Annotate Attribute M")
+  -- A signed value is a number.
+  self~parserError(19.923, "::Annotate Package a -abc")
+  self~parserError(19.923, "::Annotate Package a -'3'")
+  self~parserError(19.923, "::Annotate Package a -1abc")
+  self~parserError(19.923, "::Annotate Package a -.abc")
+  self~parserOK("::Annotate Package a -1e3 b +.5 c - 12")
+
+::Method test_hex_binary_groups_v07
+  -- The whitespace and the groups are checked before the characters.
+  self~parserError(15.006, 'x = "] ["b')
+  self~parserError(15.006, 'x = "1 2 3"b')
+  self~parserError(15.005, 'x = "g 1"x')
+  self~parserError(15.004, 'x = "01 0012"b')
+  self~parserError(15.003, 'x = "12 g2"x')
+  self~parserError(15.002, 'x = " 01 "b')
+  self~parserError(15.001, 'x = " 1g "x')
+
+::Method test_continuation_at_the_end_v07
+  -- A continuation at the end of the last line: the clause ends there.
+  self~parserOK("x = 1 -")
+  self~parserOK("x = 1; y = 2 -")
+  self~parserOK("x = 1 - /* comment */")
+  self~parserOK(("::Class C", "::Constant c 1 -"))
+  self~parserError(19.924, "::Annotate Package a -")
+
+::Method test_expose_uselocal_no_early_checks
+  -- Out of a method, EXPOSE and USE LOCAL as the first instruction are
+  -- errors only when they run (98.992, 98.993): with no early checks,
+  -- they parse.
+  sources = .Array~of( "Expose x", "Use Local", -
+    .Array~of( "::Routine R", "  Expose x" ), -
+    .Array~of( "::Routine R", "  Use Local x" ) )
+  Do source Over sources
+    If source~isA( .Array ) Then label = source~makeString( "L", "; " )
+    Else label = source
+    self~assertEquals( "", ParseWithNoOptions( source ), -
+      "No early checks:" label )
+  End
+
+::Method test_constant_calls_v07
+  -- The function calls of a ::CONSTANT expression are classified with no
+  -- labels, as in ooRexx: a BIF, a ::ROUTINE, or an external routine.
+  source = .Array~of( "x = 1", "Exit", "lab: Return 2", "::Class A",  -
+    "::Constant r (Length('abc'))", "::Constant s (Twice('x'))",     -
+    "::Constant t (lab())", "::Routine Twice", "  Return Arg(1)Arg(1)" )
+  calls = .Rexx.Parser~new( "", source )~package~constantCalls
+  self~assertEquals( 3, calls~items, "Three calls in ::CONSTANTs" )
+  self~assertTrue( calls[1][1]~subCategory == .BUILTIN.FUNCTION.NAME,  -
+    "LENGTH is a BIF" )
+  self~assertTrue( calls[2][1]~subCategory == .PACKAGE.FUNCTION.NAME,  -
+    "TWICE is a ::ROUTINE" )
+  self~assertTrue( calls[3][1]~subCategory == .EXTERNAL.FUNCTION.NAME, -
+    "LAB is external (the labels are not seen)" )
+
+::Method test_label_directive_v07
+  -- "x: ::Routine R" is 35.1 at the "::": the label's colon and the next one
+  -- make a "::" (as in ": :Routine"), so the clause is "x" and a "::", as in
+  -- "x ::Routine R". After a ";" or on the next line it is a directive.
+  self~parserError(35.001, "x: ::Routine R")
+  self~parserError(35.001, "x:  ::Routine R")
+  self~parserError(35.001, "x: y: ::Routine R")
+  self~parserError(35.001, "x: : :Routine R")
+  self~parserError(35.001, ("Say 1", "x: ::Requires 'a'"))
+  -- A label's colon and the next one, separated, also make a "::" ("x: :")
+  self~parserError(35.001, "x: : Routine R")
+  self~parserError(35.001, "'x': ::Routine R")
+  -- Adjacent colons are always "::"
+  self~parserError(35.001, "x::Routine R")
+  self~parserError(35.001, "x ::Routine R")
+  self~parserError(35.001, "Say x::y")
+  self~parserError(35.001, "Say 'a'::b")
+  self~parserOK(("x:; ::Routine R", "  Return"))
+  self~parserOK(("x:", "::Routine R", "  Return"))
+  self~parserOK(("Call R", ": :Routine R", "  Return"))
+
+::Routine ParseWithNoOptions
+  Use Strict Arg source
+  Do
+    .Rexx.Parser~new( "", source )~package
+    Return ""
+  Catch co = User Rexx.Parser.Error
+    Return co~additional~code
+  Catch co = Syntax
+    Return co~code
+  End

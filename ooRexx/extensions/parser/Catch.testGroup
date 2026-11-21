@@ -1,0 +1,599 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* Catch.testGroup - CATCH and FINALLY clauses (RFE #31)                      */
+/* =====================================================                      */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20261113    0.7  First version                                             */
+/* 20261113         The codes of the spec of 13/11/2026 (specError, specOK)   */
+/* 20261113         SYNTAX takes a literal string or a simple variable as its */
+/*                  code (the spec of 13/11/2026, afternoon)                  */
+/* 20261115         ooRexx r13514 has CATCH, but not FINALLY: the CATCH cases */
+/*                  are compared with it (specError and specOK go), and the   */
+/*                  FINALLY cases use finallyError and finallyOK              */
+/* 20261115         CATCH instead of SIGNAL ON SYNTAX; the tests need r13514, */
+/*                  so the CATCH cases no longer ask the interpreter if it    */
+/*                  knows CATCH                                               */
+/* 20261117         FINALLY is in ooRexx trunk (r13524), with three more      */
+/*                  rules since r13535: RAISE with RETURN or EXIT, and REPLY, */
+/*                  in a FINALLY clause (99.951), and FORWARD without         */
+/*                  CONTINUE in a block that has one (99.952,                 */
+/*                  test_finally_forward). The message of an error has to be  */
+/*                  a non-empty string (it was "The NIL object" when          */
+/*                  rexxmsg.xml did not have it)                              */
+/* 20261117         The tests need ooRexx r13535: the FINALLY cases are always*/
+/*                  compared with the interpreter (interpreterHasFinally and  */
+/*                  parserOnlyError go)                                       */
+/* 20261119         The message from ERRORTEXT, not from ANSI.ErrorText.cls,  */
+/*                  which is gone. The parser's errors are the condition USER */
+/*                  REXX.PARSER.ERROR (THROW, RFE #31)                        */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+/******************************************************************************/
+/*                                                                            */
+/* CATCH and FINALLY are RFE #31. CATCH is in ooRexx trunk since r13514, and  */
+/* FINALLY since r13524, with three more rules since r13535. The CATCH cases  */
+/* (catchError and catchOK) and the FINALLY cases (finallyError and          */
+/* finallyOK) always compare the parser with the interpreter, as the other    */
+/* suites do (parserError and parserOK): the tests need r13535 or later.      */
+/*                                                                            */
+/* .Package~new runs the code it is given: the cases that are not errors at   */
+/* translation time end, and say nothing.                                     */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.Catch.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "ParserTestCase.cls"
+
+::Class Catch.testGroup Subclass ParserTestCase Public
+
+/******************************************************************************/
+/* Helpers                                                                    */
+/******************************************************************************/
+
+-- A SYNTAX error, the same in the parser and in the interpreter
+::Method catchError
+  Use Strict Arg code, source
+  self~parserError( code, source )
+
+-- A case with a FINALLY clause, the same in the parser and in the
+-- interpreter (the tests need r13535)
+::Method finallyError
+  Use Strict Arg code, source
+  self~parserError( code, source )
+
+::Method finallyOK
+  Use Strict Arg source
+  self~parserOK( source )
+
+-- No error, in the parser and in the interpreter
+::Method catchOK
+  Use Strict Arg source
+  self~parserOK( source )
+
+-- Parse with the early checks of ParserTestCase, or with none. Returns ""
+-- when there is no error, or the code of the error. A message that cannot
+-- be built is an error of the test.
+::Method parse
+  Use Strict Arg source, early = .True, extra = .Nil
+  If early Then
+    options = .Array~of( (earlyCheck, -
+      (BIFs, SIGNAL, GUARD, EXPOSE, USELOCAL, LEAVE, ITERATE, PARSE)) )
+  Else
+    options = .Array~of( (earlyCheck, .Set~new) )
+  If extra \== .Nil Then options~append( extra )
+  Do
+    .Rexx.Parser~new( "", source, options )~package
+    Return ""
+  Catch co = User Rexx.Parser.Error
+    e = co~additional
+    message = e~message
+    self~assertTrue( message~isA( .String ) & message \== "", -
+      "Message of" e~code )
+    Return e~code
+  Catch co = Syntax
+    Return "!" co~code co~message
+  End
+
+::Method label
+  Use Strict Arg source
+  If source~isA( .Array ) Then source = source~makeString( "L", " / " )
+  Return source~left( Min( 60, source~length ) )~strip
+
+-- The prolog of a parsed source
+::Method instructions
+  Use Strict Arg source
+  package = .Rexx.Parser~new( "", source )~package
+  Return package~prolog~body~instructions
+
+/******************************************************************************/
+/* CATCH: correct clauses                                                     */
+/******************************************************************************/
+
+::Method test_catch_ok
+  self~catchOK( ( "Do", "  x = 1", "Catch Syntax", "  Nop", "End" ) )
+  self~catchOK(   "Do; x = 1; Catch Syntax; Nop; End" )
+  self~catchOK(   "Loop 2; Nop; Catch Syntax, Error; Nop; End" )
+  self~catchOK(   "Do i = 1 To 2; Nop; Catch Notready; Nop; End i" )
+  self~catchOK(   "Do Label l; Nop; Catch Any; End l" )
+  self~catchOK(   "Do; Nop; Catch Error, Failure, Halt, Lostdigits; End" )
+  self~catchOK(   "Do; Nop; Catch Nomethod, Nostring, Novalue; End" )
+  self~catchOK(   "Do; Nop; Catch User x, User y, Any; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax; Nop; Catch Error; Nop; End" )
+  -- The clause may have no code, and the body may be empty
+  self~catchOK(   "Do; Catch Syntax; End" )
+  self~catchOK( ( "Do", "Catch Syntax", "Catch Error", "End" ) )
+  -- The variable gets the condition object
+  self~catchOK(   "Do; Nop; Catch c = Syntax; Nop; End" )
+  self~catchOK(   "Do; Nop; Catch c. = Syntax; Nop; End" )
+  self~catchOK(   "Do; Nop; Catch c.i = User x; Nop; End" )
+  -- Codes: an error number for SYNTAX, a return code for ERROR and FAILURE
+  self~catchOK(   "Do; Nop; Catch Syntax 42; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax 42.3, Syntax 40.1, Syntax; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax 042, Syntax 42.0001; End" )
+  self~catchOK(   "Do; Nop; Catch Error -1, Failure +2, Error 4; End" )
+  self~catchOK(   "Do; Nop; Catch Error - 1, Failure 4e1, Error -0.5; End" )
+  self~catchOK(   'Do; Nop; Catch Error "Not found", Failure ""; End' )
+  self~catchOK(   "Do; Nop; Catch c = Syntax 42, Error 8, User x; End" )
+  -- A simple variable is a code of ERROR or FAILURE
+  -- (read when the clause is tested), so "Error notready" is not a missing
+  -- comma
+  self~catchOK(   "Do; Nop; Catch Error notFound; End" )
+  self~catchOK(   "Do; Nop; Catch Error notready, Failure x; End" )
+  -- ... and of SYNTAX too, with a literal string: "Syntax notready" is
+  -- SYNTAX with the variable NOTREADY as its code
+  self~catchOK(   "Do; Nop; Catch Syntax divideByZero; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax notready; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax Error; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax foo, Error bar; End" )
+  self~catchOK(   'Do; Nop; Catch Syntax "42.3", Syntax ''42''; End' )
+  self~catchOK(   "Do; Nop; Catch c = Syntax x, Syntax 42; End" )
+  -- A comma at the end of a line is a continuation (a blank): SYNTAX with
+  -- the variable ERROR as its code
+  self~catchOK( ( "Do", "Catch Syntax,", "  Error", "End" ) )
+  -- A comma at the end of a line is a continuation (a blank): the list
+  -- goes on with a second comma
+  self~catchOK( ( "Do", "Catch Syntax,,", "  Error", "End" ) )
+
+::Method test_catch_select
+  self~catchOK(   "Select; When 1 Then Nop; Catch Syntax; Nop; End" )
+  self~catchOK(   "Select; When 1 Then Nop; Otherwise Nop; Catch Syntax; End" )
+  self~catchOK(   "Select Label s; When 1 Then Nop; Catch Syntax; End s" )
+  self~catchOK(   "Select Case 1; When 1 Then Nop; Catch Syntax; End" )
+  -- After the OTHERWISE, the clause belongs to the SELECT
+  self~finallyOK( ( "Select",          -
+                  "  When 0 Then Nop", -
+                  "  Otherwise",     -
+                  "    Nop",         -
+                  "Catch Syntax",    -
+                  "  Nop",           -
+                  "Finally",         -
+                  "  Nop",           -
+                  "End" ) )
+
+::Method test_catch_nested
+  self~catchOK( ( "Do i = 1 To 2",   -
+                  "  Do",            -
+                  "    x = 1",       -
+                  "  Catch Syntax",  -
+                  "    Leave i",     -
+                  "  End",           -
+                  "End" ) )
+  self~catchOK(   "If 1 Then Do; Nop; Catch Syntax; End; Else Nop" )
+  self~catchOK(   "Do; Nop; Catch Syntax; Do; Nop; Catch Error; End; End" )
+  -- LEAVE and ITERATE of an outer loop, and an unnamed LEAVE in the
+  -- clause of a simple DO, which goes to the outer loop
+  self~catchOK(   "Do 2; Do; Nop; Catch Syntax; Leave; End; End" )
+  self~catchOK(   "Do 2; Select; When 1 Then Nop; Catch Syntax; Iterate; End; End" )
+  -- RETURN, EXIT and SIGNAL are allowed in a CATCH clause
+  self~catchOK(   "Do; Nop; Catch Syntax; Return; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax; Signal a; End; a:" )
+
+-- CATCH and FINALLY are keywords only as the first word of a clause that is
+-- not an assignment
+::Method test_catch_keywords
+  self~catchOK(   "catch = 1; finally = 2" )
+  self~catchOK(   "Do; catch = 1; finally = 2; End" )
+  self~finallyOK(   "Do; Nop; Finally c = 1; End" )
+  self~catchOK(   "Do; Nop; Catch Syntax; catch = 1; End" )
+  self~catchOK(   "x = 'catch syntax'" )
+
+/******************************************************************************/
+/* CATCH: errors                                                              */
+/******************************************************************************/
+
+::Method test_catch_placement
+  -- 10.8 CATCH has no corresponding DO, LOOP, or SELECT.
+  self~catchError( 10.008,  "Catch Syntax" )
+  self~catchError( 10.008,  "Do; Catch Syntax; End; Catch Syntax" )
+  -- 10.9 CATCH must not immediately follow THEN.
+  self~catchError( 10.009,  "If 1 Then Catch Syntax" )
+  self~catchError( 10.009,  "If 1 Then; Catch Syntax" )
+  self~catchError( 10.009,  ( "Do; If 1 Then", "Catch Syntax", "End" ) )
+  self~catchError( 10.009,  ( "Select; When 1 Then", "Catch Syntax", "End" ) )
+  -- 10.11 CATCH must not immediately follow ELSE.
+  self~catchError( 10.011,  "If 1 Then Nop; Else Catch Syntax" )
+  self~catchError( 10.011,  ( "Do; If 1 Then Nop; Else", "Catch Syntax", "End" ) )
+  -- In a SELECT, nothing but CATCH and FINALLY clauses after a CATCH
+  self~catchError( 07.001,  "Select; Catch Syntax; End" )
+  self~catchError( 09.001,  "Select; When 1 Then Nop; Catch Syntax; When 2 Then Nop; End" )
+  self~catchError( 09.002,  "Select; When 1 Then Nop; Catch Syntax; Otherwise Nop; End" )
+
+::Method test_catch_syntax_errors
+  -- 20.936 Symbol expected after CATCH keyword or after a comma ...
+  self~catchError( 20.936,  ( "Do", "Catch", "End" ) )
+  self~catchError( 20.936,  "Do; Catch Syntax,; End" )
+  self~catchError( 20.936,  "Do; Catch 'Syntax'; End" )
+  self~catchError( 20.936,  "Do; Catch ,; End" )
+  self~catchError( 20.936,  "Do; Catch c = ; End" )
+  -- 20.915 Symbol expected after USER keyword.
+  self~catchError( 20.915,  "Do; Catch User; End" )
+  self~catchError( 20.915,  'Do; Catch User "x"; End' )
+  -- 21.904 Data must not follow the condition name; found "&1".
+  self~catchError( 21.904,  "Do; Catch Error 4 4; End" )
+  self~catchError( 21.904,  "Do; Catch Error x y; End" )
+  self~catchError( 21.904,  "Do; Catch Syntax x y; End" )
+  self~catchError( 21.904,  "Do; Catch Syntax 42 x; End" )
+  self~catchError( 21.904,  'Do; Catch Error "x" "y"; End' )
+  self~catchError( 21.904,  "Do; Catch User x y; End" )
+  self~catchError( 21.904,  "Do; Catch Halt x; End" )
+  -- 25.939 CATCH must be followed by one or more of the keywords ...
+  self~catchError( 25.939,  "Do; Catch foo; End" )
+  self~catchError( 25.939,  "Do; Catch Propagate; End" )
+  self~catchError( 25.939,  "Do; Catch Syntax.; End" )
+  self~catchError( 25.939,  "Do; Catch a b; End" )
+  self~catchError( 25.939,  "Do; Catch c = 1; End" )
+  self~catchError( 25.939,  "Do; Catch c == Syntax; End" )
+  self~catchError( 25.939,  "Do; Catch c = = Syntax; End" )
+  -- 31.2, 31.3: the variable
+  self~catchError( 31.002,  "Do; Catch 1 = Syntax; End" )
+  self~catchError( 31.003,  "Do; Catch .x = Syntax; End" )
+  -- 35.1 Incorrect expression detected at "&1".
+  self~catchError( 35.001,  "Do; Catch Syntax -42; End" )
+  self~catchError( 35.001,  "Do; Catch Error -; End" )
+  self~catchError( 35.001,  "Do; Catch Error -(1); End" )
+  -- What is not a code of ERROR or FAILURE
+  self~catchError( 35.001,  "Do; Catch Error -x; End" )
+  self~catchError( 35.001,  "Do; Catch Error -'1'; End" )
+  self~catchError( 35.001,  "Do; Catch Failure +.x; End" )
+  self~catchError( 35.001,  "Do; Catch Error s.; End" )
+  self~catchError( 35.001,  "Do; Catch Error s.i; End" )
+  self~catchError( 35.001,  "Do; Catch Error .nil; End" )
+  self~catchError( 35.001,  "Do; Catch Error .; End" )
+  self~catchError( 35.001,  "Do; Catch Failure 4x; End" )
+  -- ... and of SYNTAX: no sign, no stem, compound variable, environment
+  -- symbol or period
+  self~catchError( 35.001,  "Do; Catch Syntax .x; End" )
+  self~catchError( 35.001,  "Do; Catch Syntax .nil; End" )
+  self~catchError( 35.001,  "Do; Catch Syntax .; End" )
+  self~catchError( 35.001,  "Do; Catch Syntax a.; End" )
+  self~catchError( 35.001,  "Do; Catch Syntax a.b; End" )
+  self~catchError( 35.001,  "Do; Catch Syntax +42; End" )
+  self~catchError( 35.001,  "Do; Catch Syntax -x; End" )
+  self~catchError( 35.001,  "Do; Catch Syntax (42); End" )
+  -- 35.937 Incorrect error number following SYNTAX keyword ...
+  self~catchError( 35.937,  "Do; Catch Syntax 42.3x; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax 100; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax 0; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax 42.0; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax 42.1000; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax 42.; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax 4e1; End" )
+  -- Literal strings and symbol literals too
+  self~catchError( 35.937,  "Do; Catch Syntax 42.x; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax 4x; End" )
+  self~catchError( 35.937,  'Do; Catch Syntax "x"; End' )
+  self~catchError( 35.937,  "Do; Catch Syntax '4x'; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax '42.0'; End" )
+  self~catchError( 35.937,  "Do; Catch Syntax ''; End" )
+
+::Method test_catch_block_errors
+  -- The END: the errors of the block
+  self~catchError( 10.002,  "Do x = 1 To 2; Catch Syntax; End y" )
+  self~catchError( 10.003,  "Do; Catch Syntax; End name" )
+  self~catchError( 10.007,  "Select; When 1 Then Nop; Catch Syntax; End s" )
+  -- No END: the error of the block that owns the clause
+  self~catchError( 14.001,  "Do; Nop; Catch Syntax" )
+  self~catchError( 14.005,  "Loop; Catch Syntax; Nop" )
+  self~catchError( 14.005,  "Do i = 1 To 2; Catch Syntax" )
+  self~catchError( 14.002,  "Select; When 1 Then Nop; Catch Syntax; Nop" )
+  self~catchError( 14.002,  "Select; When 1 Then Nop; Otherwise Nop; Catch Syntax; Nop" )
+  -- A label in the code of a clause is 47.2, whatever the block
+  self~catchError( 47.002,  "Do; Nop; Catch Syntax; x: Nop; End" )
+  self~catchError( 47.002,  "Select; When 1 Then Nop; Catch Syntax; x: Nop; End" )
+  -- EXPOSE
+  self~catchError( 99.907,  "::Method m; Do; Catch Syntax; Expose a; End" )
+
+-- LEAVE and ITERATE in a CATCH clause must not refer to its block (28.6,
+-- 28.7). ooRexx raises them when the instruction runs; the parser with the
+-- LEAVE and ITERATE early checks.
+::Method test_catch_leave_iterate
+  self~catchError( 28.006,  "Do Forever; x = 1/0; Catch Syntax; Leave; End" )
+  self~catchError( 28.007,  "Do Forever; x = 1/0; Catch Syntax; Iterate; End" )
+  self~catchError( 28.006,  "Do Label a; x = 1/0; Catch Syntax; Leave a; End" )
+  self~catchError( 28.007,  "Do Label a; x = 1/0; Catch Syntax; Iterate a; End" )
+  self~catchError( 28.007,  "Do Label a Forever; x = 1/0; Catch Syntax; Iterate a; End" )
+  self~catchError( 28.006,  "Do i = 1 To 2; x = 1/0; Catch Syntax; Leave i; End" )
+  self~catchError( 28.006,  "Do Label a; x = 1/0; Catch Syntax; Do Forever; Leave a; End; End" )
+  self~catchError( 28.006,  "Select Label s; When 1/0 Then Nop; Catch Syntax; Leave s; End" )
+  self~catchError( 28.007,  "Select Label s; When 1/0 Then Nop; Catch Syntax; Iterate s; End" )
+  self~catchError( 28.003,  "Do Label a; x = 1/0; Catch Syntax; Leave b; End" )
+  -- Without the early checks, the parser accepts them
+  self~assertEquals( "", self~parse( "Do Forever; Catch Syntax; Leave; End", .False ) )
+  self~assertEquals( "", self~parse( "Do Label a; Catch Syntax; Iterate a; End", .False ) )
+  -- ~iteration is still the block, so that a compiler can raise the error
+  instruction = self~instructions( "Do Forever; Catch Syntax; Leave; End" )[1]
+  leave = instruction~catchSections[1][2][1]
+  self~assertTrue( leave~iteration == instruction~doClause, "~iteration" )
+
+/******************************************************************************/
+/* FINALLY                                                                    */
+/******************************************************************************/
+
+::Method test_finally_ok
+  self~finallyOK( ( "Do", "  x = 1", "Finally", "  Nop", "End" ) )
+  self~finallyOK(   "Do; Nop; Finally; Nop; End" )
+  self~finallyOK(   "Do; Finally; End" )
+  self~finallyOK(   "Do; Nop; Catch Syntax; Nop; Catch Error; Nop; Finally; Nop; End" )
+  self~finallyOK(   "Loop 2; Nop; Finally; Nop; End" )
+  self~finallyOK(   "Select; When 1 Then Nop; Finally; Nop; End" )
+  -- FINALLY implies a semicolon after it
+  self~finallyOK(   "Do; Nop; Finally Nop; Nop; End" )
+  self~finallyOK(   "Do; Nop; Finally x = 1; End" )
+  self~finallyOK(   "Do; Nop; Finally If 1 Then Nop; Else Nop; End" )
+  -- What the rule allows: LEAVE and ITERATE of blocks in the clause,
+  -- SIGNAL ON and OFF, CALL, INTERPRET, nested blocks
+  self~finallyOK(   "Do; Finally; Do 2; Leave; End; End" )
+  self~finallyOK(   "Do; Finally; Do 2; Iterate; End; End" )
+  self~finallyOK(   "Do; Finally; Do Label b; Leave b; End; End" )
+  self~finallyOK(   "Do; Finally; Call On Error; Signal On Syntax Name x; Signal Off Error; End; x:" )
+  self~finallyOK(   "Do; Finally; Call x; End; Exit; x: Return" )
+  self~finallyOK(   'Do; Finally; Interpret "Nop"; End' )
+  self~finallyOK(   "Do; Finally; Do; Nop; Catch Syntax; Nop; Finally; Nop; End; End" )
+  self~finallyOK(   "::Routine r; Do; Finally Raise Syntax 4; End" )
+  self~finallyOK(   "::Method m; Do; Finally Forward Continue; End" )
+  -- RAISE without RETURN or EXIT, and RAISE PROPAGATE (ooRexx r13535)
+  self~finallyOK(   "Do; Finally Raise User oops; End" )
+  self~finallyOK(   "Do; Finally Raise User oops Description 'd' Additional 1; End" )
+  self~finallyOK(   "Do; Finally; Do; Catch Syntax; Raise Propagate; End; End" )
+  -- RAISE with RETURN or EXIT, and REPLY, in the body or in a CATCH clause
+  self~finallyOK(   "Do; Raise User oops Return 1; Catch Syntax; Raise User oops Exit 1; Finally; End" )
+  self~finallyOK(   "::Method m; Do; Reply; Catch Syntax; Reply; Finally; End" )
+  -- FORWARD CONTINUE in the block; FORWARD out of it, or in a block with
+  -- CATCH clauses only
+  self~finallyOK(   "::Method m; Do; Forward Continue; Return result; Finally; End" )
+  self~finallyOK(   "::Method m; Do; Finally; End; Forward" )
+  self~finallyOK(   "::Method m; Do; Forward; Catch Syntax; End" )
+  self~finallyOK(   "::Method m; Do; Forward; End; Do; Finally; End" )
+  self~finallyOK(   "::Method m; Forward; Do; Finally; End" )
+  self~finallyOK(   ( "::Method m", "Forward; Do; Finally; End" ) )
+  self~finallyOK(   ( "::Method m", "Forward", "::Method n", "Do; Finally; End" ) )
+
+::Method test_finally_placement
+  -- 10.12 FINALLY has no corresponding DO, LOOP, or SELECT.
+  self~finallyError( 10.012,  "Finally" )
+  self~finallyError( 10.012,  "Do; Finally; End; Finally" )
+  -- 10.13 FINALLY must not immediately follow THEN.
+  self~finallyError( 10.013,  ( "Do; If 1 Then", "Finally", "End" ) )
+  self~finallyError( 10.013,  "If 1 Then Finally" )
+  -- 10.14 FINALLY must not immediately follow ELSE.
+  self~finallyError( 10.014,  ( "Do; If 1 Then Nop; Else", "Finally", "End" ) )
+  -- 10.15 A CATCH or FINALLY clause must not follow the FINALLY clause ...
+  self~finallyError( 10.015,  "Do; Finally; Catch Syntax; End" )
+  self~finallyError( 10.015,  "Do; Finally; Finally; End" )
+  self~finallyError( 10.015,  "Do; Finally Catch Syntax; End" )
+  self~finallyError( 10.015,  ( "Do", "Finally", "  Nop", "Finally", "End" ) )
+  -- No END
+  self~finallyError( 14.001,  "Do; Nop; Finally" )
+  self~finallyError( 14.005,  "Loop; Nop; Finally Nop" )
+  -- A label
+  self~finallyError( 47.002,  "Do; Finally; x: Nop; End" )
+
+-- 99.951 instruction must not leave the FINALLY clause on line &2.
+::Method test_finally_rule
+  self~finallyError( 99.951,  "Do; Finally Return; End" )
+  self~finallyError( 99.951,  "Do; Finally Exit; End" )
+  self~finallyError( 99.951,  "Do; Finally Signal a; End; a:" )
+  self~finallyError( 99.951,  'Do; Finally Signal Value "a"; End; a:' )
+  self~finallyError( 99.951,  "Do; Finally; Signal ('a'); End; a:" )
+  self~finallyError( 99.951,  "Do; Finally Leave; End" )
+  self~finallyError( 99.951,  "Do Forever; Finally Leave; End" )
+  self~finallyError( 99.951,  "Do Forever; Finally Iterate; End" )
+  self~finallyError( 99.951,  "Do Label l Forever; Finally; Do Forever; Leave l; End; End" )
+  self~finallyError( 99.951,  "Do; Finally; Leave nowhere; End" )
+  self~finallyError( 99.951,  "Do; Finally If 1 Then Return; End" )
+  self~finallyError( 99.951,  "Do; Finally; Select; When 1 Then Return; End; End" )
+  self~finallyError( 99.951,  "Do; Catch Syntax; Finally Return; End" )
+  self~finallyError( 99.951,  "Do; Finally; Do; Finally; Return; End; End" )
+  self~finallyError( 99.951,  "Do; Finally; Do; Catch Syntax; Return; End; End" )
+  self~finallyError( 99.951,  ( "Do", "Finally", "  Nop", "  Return 1", "End" ) )
+  self~finallyError( 99.951,  "::Routine r; Do; Finally; Exit 1; End" )
+  self~finallyError( 99.951,  "::Method m; Do; Finally Forward; End" )
+  self~finallyError( 99.951,  "::Method m; Do; Finally Forward To (x); End" )
+  -- RAISE with RETURN or EXIT (ooRexx r13535)
+  self~finallyError( 99.951,  "Do; Finally Raise User oops Return; End" )
+  self~finallyError( 99.951,  "Do; Finally Raise User oops Return 1; End" )
+  self~finallyError( 99.951,  "Do; Finally Raise User oops Exit; End" )
+  self~finallyError( 99.951,  "Do; Finally Raise User oops Exit 1; End" )
+  self~finallyError( 99.951,  "Do; Finally Raise User oops Description 'd' Return 1; End" )
+  self~finallyError( 99.951,  "Do; Finally Raise Syntax 93.900 Array ('x') Return 1; End" )
+  self~finallyError( 99.951,  "Do; Finally; Do; Catch Syntax; Raise Propagate Return 1; End; End" )
+  self~finallyError( 99.951,  "Do; Finally If 1 Then Raise User oops Return; End" )
+  -- The check is at the RETURN or EXIT keyword: what follows is not seen
+  self~finallyError( 99.951,  "Do; Finally Raise User oops Return 1/; End" )
+  self~finallyError( 99.951,  "Do; Finally Raise User oops Exit Exit; End" )
+  -- REPLY (ooRexx r13535)
+  self~finallyError( 99.951,  "::Method m; Do; Finally Reply; End" )
+  self~finallyError( 99.951,  "::Method m; Do; Finally Reply 1; End" )
+  self~finallyError( 99.951,  "::Method m; Do; Finally; Do; Reply; End; End" )
+  -- The errors of the instruction come first
+  self~finallyError( 35.001,  "::Method m; Do; Finally Reply 1/; End" )
+  self~finallyError( 35.001,  "Do; Finally; Return 1/; End" )
+  self~finallyError( 35.001,  "Do; Finally; Signal (; End" )
+  self~finallyError( 21.907,  "Do Forever; Finally Leave a b; End" )
+
+-- 99.952 FORWARD without CONTINUE on line &1 must not be in a block with a
+-- FINALLY clause (ooRexx r13535).
+::Method test_finally_forward
+  m = "::Method m"
+  self~finallyError( 99.952,  ( m, "Do", "Forward", "Finally", "Nop", "End" ) )
+  self~finallyError( 99.952,  ( m, "Do", "Forward Message 'm' To (x)", "Finally", "End" ) )
+  self~finallyError( 99.952,  ( m, "Do i = 1 To 2", "Forward", "Finally", "End" ) )
+  self~finallyError( 99.952,  ( m, "Loop", "Forward", "Finally", "End" ) )
+  self~finallyError( 99.952,  ( m, "Select", "When 1 Then Forward", "Finally", "End" ) )
+  self~finallyError( 99.952,  ( m, "Select", "When 0 Then Nop", "Otherwise", "Forward", "Finally", "End" ) )
+  self~finallyError( 99.952,  ( m, "Do", "Nop", "Catch Syntax", "Forward", "Finally", "End" ) )
+  self~finallyError( 99.952,  ( m, "Do", "If 1 Then Forward", "Finally", "End" ) )
+  -- At any depth
+  self~finallyError( 99.952,  ( m, "Do", "Do i = 1 To 2", "Forward", "End", "Finally", "End" ) )
+  self~finallyError( 99.952,  ( m, "Do", "Do", "Nop", "Catch Syntax", "Forward", "End", "Finally", "End" ) )
+  -- The inner block has the clause: the error is at the first FINALLY
+  self~finallyError( 99.952,  ( m, "Do", "Do", "Forward", "Finally", "Nop", "End", "End" ) )
+  -- On the same line
+  self~finallyError( 99.952,  ( m, "Do", "Forward", "Finally Nop", "End" ) )
+  self~finallyError( 99.952,  "::Method m; Do; Forward; Finally; End" )
+  -- The last FORWARD is the one of the message
+  self~finallyError( 99.952,  ( m, "Do", "Forward", "Forward", "Finally", "End" ) )
+  -- A FORWARD in the clause itself is 99.951
+  self~finallyError( 99.951,  "::Method m; Do; Nop; Finally; Forward; End" )
+
+/******************************************************************************/
+/* The tree                                                                   */
+/******************************************************************************/
+
+::Method test_tree
+  source = ( "Do i = 1 To 3",                              -
+             "  x = 1/0",                                  -
+             "Catch c = Syntax 42.3, Error -1, User oops", -
+             "  Say c~code",                               -
+             "Catch Any",                                  -
+             "Finally Say 'done'",                         -
+             "End" )
+  instruction = self~instructions( source )[1]
+  self~assertTrue( instruction~isA( .Do.Instruction ), "DO" )
+  self~assertEquals( 1, instruction~instructions~items, "Body" )
+  sections = instruction~catchSections
+  self~assertEquals( 3, sections~items, "Sections" )
+
+  catch = sections[1][1]
+  self~assertTrue( catch~isA( .Catch.Clause ), "CATCH" )
+  self~assertTrue( catch~owner == instruction~doClause, "Owner" )
+  self~assertEquals( "C", catch~variable~symbol~value, "Variable" )
+  conditions = catch~conditions
+  self~assertEquals( 3, conditions~items, "Conditions" )
+  self~assertEquals( "SYNTAX", conditions[1]~condition~value )
+  self~assertEquals( "42.3",   conditions[1]~code~value )
+  self~assertTrue(   conditions[1]~sign~isNil, "No sign" )
+  self~assertEquals( "ERROR",  conditions[2]~condition~value )
+  self~assertEquals( "-",      conditions[2]~sign~value )
+  self~assertEquals( "1",      conditions[2]~code~value )
+  self~assertEquals( "USER",   conditions[3]~condition~value )
+  self~assertEquals( "OOPS",   conditions[3]~userCondition~value )
+  self~assertEquals( 1, sections[1][2]~items, "First clause code" )
+
+  self~assertTrue( sections[2][1]~variable~isNil, "No variable" )
+  self~assertEquals( 0, sections[2][2]~items, "Second clause code" )
+
+  finally = sections[3][1]
+  self~assertTrue( finally~isA( .Finally.Clause ), "FINALLY" )
+  self~assertTrue( instruction~finallyClause == finally, "~finallyClause" )
+  self~assertEquals( 1, sections[3][2]~items, "FINALLY code" )
+  self~assertTrue( sections[3][2][1]~isA( .Say.Instruction ), "SAY" )
+
+  -- Blocks without clauses, and IF
+  instructions = self~instructions( ( "Do; Nop; End", "If 1 Then Nop", -
+    "Select; When 1 Then Nop; Catch Halt; End" ) )
+  self~assertEquals( 0, instructions[1]~catchSections~items, "No sections" )
+  self~assertTrue( instructions[1]~finallyClause~isNil, "No FINALLY" )
+  self~assertEquals( 0, instructions[2]~catchSections~items, "IF" )
+  self~assertEquals( 1, instructions[3]~catchSections~items, "SELECT" )
+  self~assertTrue( instructions[3]~finallyClause~isNil, "SELECT, no FINALLY" )
+
+/******************************************************************************/
+/* Highlighting: the categories of the elements                               */
+/******************************************************************************/
+
+::Method test_categories
+  source  = "Do; Nop; Catch c = Syntax 4, Error -1, User u; Nop; Finally Nop; End"
+  package = .Rexx.Parser~new( "", source )~package
+  seen.   = ""
+  element = package~prolog~body~begin
+  Loop While element \== .Nil
+    If \element~ignorable Then seen.[ element~value ] = element~category
+    element = element~next
+  End
+  self~assertEquals( .EL.KEYWORD,              seen.CATCH,   "CATCH"   )
+  self~assertEquals( .EL.KEYWORD,              seen.FINALLY, "FINALLY" )
+  self~assertEquals( .EL.SUBKEYWORD,           seen.SYNTAX,  "SYNTAX"  )
+  self~assertEquals( .EL.SUBKEYWORD,           seen.ERROR,   "ERROR"   )
+  self~assertEquals( .EL.SUBKEYWORD,           seen.USER,    "USER"    )
+  self~assertEquals( .EL.TAKEN_CONSTANT,       seen.U,       "USER u"  )
+  self~assertEquals( .EL.ASG.EQUAL,            seen.["="],   "="       )
+  self~assertEquals( .EL.OP.PREFIX.MINUS,      seen.["-"],   "Sign"    )
+
+/******************************************************************************/
+/* CMS and Executor have no CATCH or FINALLY: they are commands there         */
+/******************************************************************************/
+
+::Method test_cms
+  self~assertEquals( "", self~parse( "Do; Catch Syntax; Finally; End", .False, ("CMS", 1) ) )
+  self~assertEquals( "", self~parse( "Catch Syntax", .False, ("CMS", 1) ) )
+  self~assertEquals( "", self~parse( "Do; Catch Syntax; Finally; End", .False, ("Executor", 1) ) )
+  self~assertEquals( "", self~parse( "Finally", .False, ("Executor", 1) ) )
+  instruction = self~instructions( "Do; Catch Syntax; End" )[1]
+  self~assertEquals( 1, instruction~catchSections~items, "Not CMS" )

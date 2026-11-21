@@ -1,0 +1,2380 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* FencedCode.testGroup - Tests for FencedCode.cls                            */
+/* ================================================                           */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20260316    0.5  First version                                             */
+/* 20261018         startFrom: the counter starts in --rx-start              */
+/* 20261020         The line of a missing end marker; ```` `x` ```` is no fence */
+/*                  start-from=; a bad option says where its block is        */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.FencedCode.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "parser/FencedCode.cls"
+
+::Class FencedCode.testGroup Subclass ooTestCase Public
+
+/******************************************************************************/
+/* Basic highlighting                                                         */
+/******************************************************************************/
+
+::Method test_basic_returns_array
+  result = FencedCode("test.md", .resources~Basic)
+  self~assertTrue(result~isA(.Array), -
+    "FencedCode returns an array")
+
+::Method test_basic_highlight_div
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('<div class="highlight-rexx-dark rx-blockwrap" id="rx') > 0, -
+    "Basic: contains highlight div with default style")
+
+::Method test_basic_pre_code_tags
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('<pre><code') > 0, -
+    "Basic: contains pre/code tags")
+
+::Method test_basic_keyword_highlight
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('class="rx-kw"') > 0, -
+    "Basic: Say is highlighted as keyword")
+
+::Method test_basic_string_highlight
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('class="rx-str') > 0, -
+    "Basic: string is highlighted")
+
+::Method test_basic_preserves_text_before
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("# Test") > 0, -
+    "Basic: non-code lines are preserved (before)")
+
+::Method test_basic_preserves_text_after
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("Done.") > 0, -
+    "Basic: non-code lines are preserved (after)")
+
+::Method test_basic_no_fence_markers
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('```') == 0, -
+    "Basic: fence markers are not in output")
+
+/******************************************************************************/
+/* Non-rexx blocks are passed through                                         */
+/******************************************************************************/
+
+::Method test_nonrexx_not_highlighted
+  result = FencedCode("test.md", .resources~NonRexx)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx') == 0, -
+    "Non-rexx: python block is not highlighted")
+
+::Method test_nonrexx_content_preserved
+  result = FencedCode("test.md", .resources~NonRexx)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("print('hello')") > 0, -
+    "Non-rexx: python content is preserved")
+
+/******************************************************************************/
+/* Multiple rexx blocks                                                       */
+/******************************************************************************/
+
+::Method test_multiple_text_preserved
+  result = FencedCode("test.md", .resources~Multiple)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("Middle text") > 0, -
+    "Multiple blocks: text between blocks is preserved")
+
+::Method test_multiple_two_highlight_divs
+  result = FencedCode("test.md", .resources~Multiple)
+  flat   = result~makeString('L', "0A"x)
+  count = 0
+  pos   = 1
+  Loop Forever
+    pos = flat~caselessPos('highlight-rexx-dark', pos)
+    If pos == 0 Then Leave
+    count += 1
+    pos   += 1
+  End
+  self~assertEquals(2, count, -
+    "Multiple blocks: two rexx blocks produce two highlight divs")
+
+/******************************************************************************/
+/* Twiddle markers (~~~)                                                      */
+/******************************************************************************/
+
+::Method test_twiddles
+  result = FencedCode("test.md", .resources~Twiddles)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Twiddles: ~~~ markers work")
+
+/******************************************************************************/
+/* Extended markers (more than 3 backticks)                                   */
+/******************************************************************************/
+
+::Method test_extended_markers
+  result = FencedCode("test.md", .resources~Extended)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Extended markers: ```` works")
+
+/******************************************************************************/
+/* style= attribute                                                           */
+/******************************************************************************/
+
+::Method test_style_light_applied
+  result = FencedCode("test.md", .resources~StyleLight)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-light') > 0, -
+    "Style attribute: style=light is applied")
+
+::Method test_style_light_no_dark
+  result = FencedCode("test.md", .resources~StyleLight)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') == 0, -
+    "Style attribute: default dark is NOT present")
+
+/******************************************************************************/
+/* defaultStyle parameter                                                     */
+/******************************************************************************/
+
+::Method test_default_style
+  result = FencedCode("test.md", .resources~PlainBlock, "light")
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-light') > 0, -
+    "Default style: defaultStyle='light' is applied")
+
+/******************************************************************************/
+/* .numberLines attribute                                                     */
+/******************************************************************************/
+
+::Method test_number_lines
+  result = FencedCode("test.md", .resources~NumberLines)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('class="rx-numbered') > 0, -
+    "Line numbers: .numberLines produces rx-numbered class on pre")
+
+/******************************************************************************/
+/* caption= attribute                                                         */
+/******************************************************************************/
+
+::Method test_caption
+  result = FencedCode("test.md", .resources~Caption)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('data-caption="My listing"') > 0, -
+    "Caption: caption= produces data-caption attribute")
+
+/******************************************************************************/
+/* ```executor is accepted                                                    */
+/******************************************************************************/
+
+::Method test_executor_tag
+  result = FencedCode("test.md", .resources~Executor)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Executor: ```executor is accepted as language tag")
+
+/******************************************************************************/
+/* Nested non-rexx block inside extended markers                              */
+/******************************************************************************/
+
+::Method test_nested_not_highlighted
+  result = FencedCode("test.md", .resources~Nested)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx') == 0, -
+    "Nested: rexx inside non-rexx extended block is not highlighted")
+
+/******************************************************************************/
+/* Missing end marker                                                         */
+/******************************************************************************/
+
+::Method test_missing_end_marker
+  self~expectSyntax(88.900)
+  result = FencedCode("test.md", .resources~MissingEnd)
+
+/******************************************************************************/
+/* Invalid option                                                             */
+/******************************************************************************/
+
+::Method test_bad_option
+  self~expectSyntax(88.900)
+  result = FencedCode("test.md", .resources~BadOption)
+
+::Method test_missing_end_marker_names_its_line
+  -- A block that is not Rexx and has no end: the error named the line past
+  -- the end of the file ("starting at line 206" of 205; Rony, 20/10)
+  Do
+    result = FencedCode("test.md", .Array~of("a", "", "```", "x", "", "y"))
+    self~fail("missing end: no error")
+    Return
+  Catch co = Syntax
+    what = co~additional~lastItem
+    self~assertTrue(what~pos("starting at line 3") > 0, what)
+  End
+
+::Method test_a_backtick_after_backticks_is_not_a_fence
+  -- "- ```` ```rexx {source=f} ```` is ..." is inline code in a list item
+  -- (CommonMark, Pandoc): a backtick after the backticks is not a fence
+  result = FencedCode("test.md", .Array~of("a", "", -
+    "- ```` ```rexx {source=f} ```` with nothing inside", "", "b"))
+  self~assertTrue(result~makeString("L", "0a"x)~pos("- ```` ```rexx {source=f} ````") > 0, -
+    "the line is left as it was")
+
+::Method test_bad_option_says_where
+  -- "Invalid option 'bogus'" alone left the author searching (Rony, 18/10):
+  -- the message says the line of the block, the file and the fence.
+  Do
+    result = FencedCode("test.md", .resources~BadOptionLate)
+    self~fail("bad option: no error")
+    Return
+  Catch co = Syntax
+    what = co~additional~lastItem
+    self~assertTrue(what~pos("Invalid option 'bogus'") > 0, "bad option: names the option")
+    self~assertTrue(what~pos("at line 3 of test.md") > 0, "bad option: says the line and the file")
+    self~assertTrue(what~pos("'```rexx {bogus=value}'") > 0, "bad option: shows the fence")
+  End
+
+::Method test_dashed_option_names
+  -- A dash is as good as a capital: start-from= is startFrom= (Rony, 18/10).
+  result = FencedCode("test.md", .resources~DashedStartFrom)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(1, self~countOf('--rx-start: 4;', flat), -
+    "start-from=5: the counter starts at 4, as with startFrom=5")
+  self~assertTrue(FenceKeyIsKnown("start-from"), "FenceKeyIsKnown: start-from")
+  self~assertTrue(FenceKeyIsKnown("number-width"), "FenceKeyIsKnown: number-width")
+  self~assertFalse(FenceKeyIsKnown("start-frm"), "FenceKeyIsKnown: start-frm")
+
+/******************************************************************************/
+/* --continue: error in Rexx code does not abort                              */
+/******************************************************************************/
+
+::Method test_continue_error_box
+  defaultOptions.         = 0
+  defaultOptions.continue = 1
+  result = FencedCode("test.md", .resources~BadRexx, "dark", defaultOptions.)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos("background-color: red") > 0, -
+    "Continue: parse error produces red error box")
+
+::Method test_continue_error_info
+  defaultOptions.         = 0
+  defaultOptions.continue = 1
+  result = FencedCode("test.md", .resources~BadRexx, "dark", defaultOptions.)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("Error") > 0, -
+    "Continue: error box contains error information")
+
+/******************************************************************************/
+/* Empty code block                                                           */
+/******************************************************************************/
+
+::Method test_empty_block
+  result = FencedCode("test.md", .resources~EmptyBlock)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Empty block: produces highlight div even when empty")
+
+/******************************************************************************/
+/* Indented fenced blocks (issue #2)                                          */
+/*                                                                            */
+/* A ```rexx fence that lives inside a list item is indented. FencedCode must */
+/* (a) recognise the marker after the indent, (b) de-indent the code so the   */
+/* parser sees real column 1, and (c) re-indent the highlighted HTML by the   */
+/* same amount so Pandoc still reads the block as content of the list item.   */
+/* The un-indented (column-1) path must stay byte-identical.                  */
+/******************************************************************************/
+
+::Method test_indented_is_highlighted
+  result = FencedCode("test.md", .resources~Indented)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Indented: an indented rexx block is highlighted")
+
+::Method test_indented_keyword_highlight
+  result = FencedCode("test.md", .resources~Indented)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('class="rx-kw"') > 0, -
+    "Indented: Say inside an indented block is highlighted as keyword")
+
+::Method test_indented_no_fence_markers
+  result = FencedCode("test.md", .resources~Indented)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('```') == 0, -
+    "Indented: the indented fence markers are consumed, not left in output")
+
+::Method test_indented_html_is_reindented
+  -- The highlighted block must keep its two-space indent so Pandoc attaches it
+  -- to the enclosing list item. We look for a line that both is indented and
+  -- carries the highlight wrapper.
+  result = FencedCode("test.md", .resources~Indented)
+  reindented = 0
+  Loop line Over result
+    If line~startsWith("  "), line~caselessPos('highlight-rexx') > 0 Then reindented = 1
+  End
+  self~assertTrue(reindented, -
+    "Indented: highlighted HTML is re-indented under the list item")
+
+::Method test_indented_preserves_following_text
+  -- The closing marker is itself indented; if it were not recognised, the
+  -- trailing bullet would be swallowed into the block.
+  result = FencedCode("test.md", .resources~Indented)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("After the block") > 0, -
+    "Indented: text after an indented block is preserved (close is recognised)")
+
+::Method test_indented_code_deindented
+  -- The keyword token must be exactly 'Say' with no list indent leaked into it.
+  result = FencedCode("test.md", .resources~Indented)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('>Say<') > 0, -
+    "Indented: the keyword token is exactly 'Say', no indent leaked in")
+
+::Method test_deep_indent
+  -- Six spaces: the real depth-3 case from the 142 deck (fences under CLI cmd).
+  result = FencedCode("test.md", .resources~DeepIndent)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Deep indent: a 6-space-indented block is highlighted")
+
+::Method test_indented_twiddles
+  result = FencedCode("test.md", .resources~IndentedTwiddles)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Indented twiddles: an indented ~~~ block is highlighted")
+
+::Method test_indented_close_with_tab
+  -- The closing marker sits after a tab; it must still be recognised so the
+  -- following text is not swallowed.
+  result = FencedCode("test.md", .resources~TabClose)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("Tail text") > 0, -
+    "Tab close: a tab-indented closing marker is recognised")
+
+::Method test_column1_unchanged_by_indent_logic
+  -- Guardrail: the classic column-1 block still highlights, and its wrapper
+  -- div carries no leading indent (the indent branch left it alone).
+  result = FencedCode("test.md", .resources~Basic)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Column 1: an un-indented block is unaffected by the indent logic")
+  self~assertTrue(flat~pos("  <div") == 0, -
+    "Column 1: an un-indented block produces no leading indent on its div")
+
+/******************************************************************************/
+/* Prose mentions: `x`{.rexx-*} outside fences                                */
+/*                                                                            */
+/* ScanProseMentions (private to FencedCode.cls) is exercised only through   */
+/* the public FencedCode() entry point, like every other test in this file.  */
+/* HTMLClasses.cls's own facade (ProseTable/ProseElementTags) and the HTML   */
+/* driver's ProseMention are unit-covered indirectly this way: what matters  */
+/* is the shape FencedCode() actually emits into a document.                 */
+/******************************************************************************/
+
+::Method test_prose_method_mention
+  result = FencedCode("test.md", .resources~ProseMethod)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-method">Bark</code>') > 0, -
+    "Prose mention: rexx-method resolves to 'rx-const rx-method'")
+
+::Method test_prose_mention_wrapper
+  result = FencedCode("test.md", .resources~ProseMethod)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="highlight-rexx-dark"><code') > 0, -
+    "Prose mention: wrapped in its own highlight-rexx-<style> micro-container")
+
+::Method test_prose_var_mention
+  result = FencedCode("test.md", .resources~ProseVar)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-var">foo</code>') > 0, -
+    "Prose mention: rexx-variable resolves to 'rx-var'")
+
+::Method test_prose_directive_mention
+  -- The COMPOUND `directive`: `::Method` is `::` + keyword, so it renders as a
+  -- single chip holding two token spans (rx-dir then rx-dkw), NOT one monolith.
+  result = FencedCode("test.md", .resources~ProseDirective)
+  flat   = result~makeString('L', "0A"x)
+  expected = '<code class="rexx"><span class="rx-dir">::</span>' -
+          || '<span class="rx-dkw">METHOD</span></code>'
+  self~assertTrue(flat~pos(expected) > 0, -
+    "Prose mention: rexx directive (compound) resolves to rx-dir + rx-dkw")
+
+-- (The old test_prose_directive_start_mention -- `::`{.rexx directive-start} by
+-- NAME -- is gone with A: "directive start" is no longer vocabulary. A lone `::`
+-- colours as rx-dir by GLYPH lookup, covered by test_prose_bare_directive_start_glyph.)
+
+::Method test_prose_directive_keyword_mention
+  result = FencedCode("test.md", .resources~ProseDirectiveKeyword)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-dkw">Method</code>') > 0, -
+    "Prose mention: rexx directive keyword resolves to 'rx-dkw'")
+
+-- Section 3a coverage: a taken-constant name (requires) and an exposed
+-- variable (which maps by element, not through the constant axis).
+::Method test_prose_requires_mention
+  result = FencedCode("test.md", .resources~ProseRequires)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-requires">utils.rex</code>') > 0, -
+    "Prose mention: rexx-requires resolves to 'rx-const rx-requires'")
+
+::Method test_prose_exposed_variable_mention
+  -- exposed on a simple variable: auto-parse (rx-var), relabel the base to xvar.
+  result = FencedCode("test.md", .resources~ProseExposedVariable)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-xvar">total</span>') > 0, -
+    "exposed (simple): the base is relabelled to rx-xvar")
+
+-- Section 3b coverage: an explicit function form and a bare shortcut (which
+-- must resolve to the SUBROUTINE subcategory, the engine's term for procedure).
+::Method test_prose_builtin_function_mention
+  result = FencedCode("test.md", .resources~ProseBuiltinFunction)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-bif-func">Length</code>') > 0, -
+    "Prose mention: rexx builtin function resolves to 'rx-const rx-bif-func'")
+
+::Method test_prose_internal_shortcut_mention
+  result = FencedCode("test.md", .resources~ProseInternalShortcut)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-int-proc">Helper</code>') > 0, -
+    "Prose mention: rexx internal (shortcut) resolves to the subroutine class")
+
+-- A {.rexx} fragment that does not parse "shouts": the red chip AND the
+-- parser's own complaint appended (generic error text + specific message),
+-- so the author sees exactly what the parser choked on.
+::Method test_prose_fragment_error_shows_message
+  result = FencedCode("test.md", .resources~ProseBadFragment)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "Bad fragment: the offending code is shown in the red error chip")
+  self~assertTrue(flat~pos('rx-fragment-error-msg') > 0, -
+    "Bad fragment: the parser's complaint is appended in its own span")
+  self~assertTrue(flat~pos('after ::METHOD keyword') > 0, -
+    "Bad fragment: the specific, contextualised message is included")
+
+-- INVERTED CASCADE: a bare {.rexx} classifies by lookup BEFORE it pays for a
+-- parse. A lone clause keyword (do/if/end/select/when/then/else/otherwise) does
+-- NOT parse on its own, but it IS a keyword -- so the lookup colours it rx-kw
+-- instead of letting the parser shout "Incomplete DO".
+::Method test_prose_bare_clause_keyword_colours_as_keyword
+  result = FencedCode("test.md", .resources~ProseBareClauseKeywords)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-kw">Do</code>') > 0, -
+    "Bare `Do`{.rexx}: a lone clause keyword colours as rx-kw, no parse shout")
+  self~assertTrue(flat~pos('<code class="rexx rx-kw">If</code>') > 0, -
+    "Bare `If`{.rexx}: a lone clause keyword colours as rx-kw, no parse shout")
+  self~assertTrue(flat~pos('<code class="rexx rx-kw">End</code>') > 0, -
+    "Bare `End`{.rexx}: a lone clause keyword colours as rx-kw, no parse shout")
+  self~assertTrue(flat~pos('rx-fragment-error') == 0, -
+    "Bare clause keywords: none of them produces a red error chip")
+
+-- The bare lookup fires only on an EXACT single keyword: a fragment that merely
+-- BEGINS with a keyword (`Say "hi"`) still falls through to the parser, which
+-- tokenises the whole thing (keyword + the rest), not one flat rx-kw.
+::Method test_prose_keyword_leading_fragment_still_parses
+  result = FencedCode("test.md", .resources~ProseKeywordLeading)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-kw">Say</span>') > 0, -
+    "Leading keyword: `Say ""hi""`{.rexx} is parsed (kw span), not looked up flat")
+  self~assertTrue(flat~pos('rx-str') > 0, -
+    "Leading keyword: the rest of the fragment is tokenised too")
+
+-- A bare `::keyword` WITHOUT a name no longer shouts: the `::` and the keyword
+-- are recognised by lookup and emitted as the two-span dir+dkw chip.
+::Method test_prose_bare_compound_directive_no_name
+  result = FencedCode("test.md", .resources~ProseBareDirectiveNoName)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-dir">::</span><span class="rx-dkw">Method</span>') > 0, -
+    "Bare `::Method`{.rexx}: recognised as dir+dkw by lookup, no modifier needed")
+  self~assertTrue(flat~pos('rx-fragment-error') == 0, -
+    "Bare `::Method`{.rexx}: no red error chip")
+
+-- The compound-directive lookup fires only WITHOUT a name: `::Class Bar` (with
+-- a name) is a complete directive that parses, so it falls through to the parser
+-- and its name is coloured -- the lookup must NOT steal it.
+::Method test_prose_directive_with_name_still_parses
+  result = FencedCode("test.md", .resources~ProseDirectiveWithName)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-class">Bar</span>') > 0, -
+    "Directive with name: `::Class Bar`{.rexx} parses and colours the class name")
+
+-- A lone `::` is a plain glyph now (directive start), resolved by the symbol
+-- table -- no modifier, no shout.
+::Method test_prose_bare_directive_start_glyph
+  result = FencedCode("test.md", .resources~ProseBareDirectiveStart)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-dir">::</code>') > 0, -
+    "Bare `::`{.rexx}: the directive-start glyph colours as rx-dir by lookup")
+
+-- exposed on a stem / compound: auto-parse then relabel the base to the
+-- exposed class. Only the base -- tails stay as the auto-parse coloured them
+-- (a documented limitation, since a bare fragment has no Expose context).
+::Method test_prose_exposed_stem_mention
+  result = FencedCode("test.md", .resources~ProseExposedStem)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx"><span class="rx-xstem">data.</span></code>') > 0, -
+    "exposed (stem): the base is relabelled to rx-xstem")
+
+::Method test_prose_exposed_compound_mention
+  result = FencedCode("test.md", .resources~ProseExposedCompound)
+  flat   = result~makeString('L', "0A"x)
+  -- Base relabelled to rx-xstem; the tail stays a normal rx-var (limitation).
+  self~assertTrue(flat~pos('<span class="rx-xstem">order.</span><span class="rx-var">item</span>') > 0, -
+    "exposed (compound): base becomes rx-xstem, tail stays rx-var")
+
+::Method test_prose_exposed_not_a_variable_errors
+  -- SAFETY: the one modifier deduces the kind from the parse, but the fragment
+  -- must BE a variable. A fragment that is not (an expression, an instruction)
+  -- is off-domain: we do not force anything -- we shout with our own error chip.
+  result = FencedCode("test.md", .resources~ProseExposedNotVar)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "exposed on a non-variable fragment produces an honest error chip")
+  self~assertTrue(flat~pos('Not a variable') > 0, -
+    "exposed off-domain: the message names the domain")
+
+::Method test_prose_around_fence_before
+  -- Prose BEFORE a fence goes through source~section(1, start-1): the
+  -- other copy point from the one after the last fence.
+  result = FencedCode("test.md", .resources~ProseAroundFence)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-method">Bark</code>') > 0, -
+    "Prose around fence: mention BEFORE the fence is scanned")
+
+::Method test_prose_around_fence_after
+  -- Prose AFTER the last fence goes through the final "Do line Over source"
+  -- copy loop: the other of the two copy points ScanProseMentions patches.
+  result = FencedCode("test.md", .resources~ProseAroundFence)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-var">foo</code>') > 0, -
+    "Prose around fence: mention AFTER the fence is scanned")
+
+::Method test_prose_fence_itself_unaffected
+  -- The fence's own tokens are highlighted by the normal Highlighter path,
+  -- not by ScanProseMentions -- confirm the fence still highlights normally
+  -- when prose mentions surround it (no interference between the two).
+  result = FencedCode("test.md", .resources~ProseAroundFence)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('highlight-rexx-dark') > 0, -
+    "Prose around fence: the fence itself still produces its own highlight div")
+
+::Method test_prose_use_definition_match
+  -- The PoC's own acceptance criterion (revision-codigo-en-prosa.md sec.
+  -- 2.5): "Bark" mentioned in prose and "Bark" defined in a fenced block
+  -- must carry the EXACT SAME class string, so they render in the same
+  -- colour side by side.
+  result = FencedCode("test.md", .resources~ProseUseDefinitionMatch)
+  flat   = result~makeString('L', "0A"x)
+  proseTag  = '<code class="rexx rx-const rx-method">Bark</code>'
+  fenceTag  = '<span class="rx-const rx-method">Bark</span>'
+  self~assertTrue(flat~pos(proseTag) > 0, -
+    "Use/definition match: prose mention carries rx-const rx-method")
+  self~assertTrue(flat~pos(fenceTag) > 0, -
+    "Use/definition match: fenced definition carries the SAME class string")
+
+::Method test_prose_doubled_backtick_with_inner_tick
+  -- Mirrors Pandoc's own code-span rule: a doubled-backtick span whose
+  -- content itself contains a single backtick is still a valid span, closed
+  -- by the matching doubled run, and the mention machinery applies to it
+  -- exactly as to a single-backtick span.
+  result = FencedCode("test.md", .resources~ProseDoubledBacktick)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-var">a`b</code>') > 0, -
+    "Doubled backtick: a``b``{.rexx-variable} keeps the inner backtick as content")
+
+::Method test_prose_escaped_span_not_a_mention
+  -- A doubled-backtick span used the OTHER way -- to quote a single-backtick
+  -- span literally -- must NOT be read as a mention, matching Pandoc: the
+  -- attribute after it is never consumed.
+  result = FencedCode("test.md", .resources~ProseEscapedSpan)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('``Bark`{.rexx method}``') > 0, -
+    "Escaped span: a doubled-backtick-quoted span is left completely verbatim")
+  self~assertTrue(flat~caselessPos('highlight-rexx') == 0, -
+    "Escaped span: no micro-container is produced for it")
+
+::Method test_prose_typo_left_verbatim
+  -- An unpublished public name (typo, or simply not yet in ProseTable) must
+  -- be left EXACTLY as written -- backticks, dot and all -- not silently
+  -- dropped or partially rewritten. This is the specific regression this
+  -- test pins: an earlier version of the scanner lost the opening backtick
+  -- and the "rexx-" prefix when reconstructing an unrecognised mention.
+  result = FencedCode("test.md", .resources~ProseTypo)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('`x`{.rexx-clas}') > 0, -
+    "Typo: an unpublished name is left byte-for-byte as written")
+  self~assertTrue(flat~caselessPos('highlight-rexx') == 0, -
+    "Typo: no micro-container is produced for an unpublished name")
+
+::Method test_prose_unclosed_span_left_verbatim
+  -- No closing backtick at all: not our business, must not be touched.
+  result = FencedCode("test.md", .resources~ProseUnclosedSpan)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('`Bark{.rexx-method}') > 0, -
+    "Unclosed span: a code span with no closing backtick is left untouched")
+
+::Method test_prose_style_attr
+  -- `` `x`{.rexx-variable style=light} `` -- per-mention style is an extra
+  -- attribute (`style=name`), exactly as in a fence; it overrides the
+  -- document default style for that one mention only. (There is no separate
+  -- pin syntax: style= is the one and only form, shared with fences.)
+  result = FencedCode("test.md", .resources~ProseStyleAttr)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="highlight-rexx-light"><code class="rexx rx-var">foo</code></span>') > 0, -
+    "Style attr: style=light overrides the document default for this mention")
+
+::Method test_prose_adjacent_mentions
+  -- Two mentions back to back, no separating whitespace: neither consumes
+  -- the other's backticks or attribute span.
+  result = FencedCode("test.md", .resources~ProseAdjacentMentions)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-method">Bark</code>') > 0, -
+    "Adjacent mentions: the first mention (rexx-method) resolves correctly")
+  self~assertTrue(flat~pos('<code class="rexx rx-var">foo</code>') > 0, -
+    "Adjacent mentions: the second mention (rexx-variable) resolves correctly")
+
+::Method test_prose_plain_backtick_code_untouched
+  -- Ordinary inline code with no attribute span at all must pass through
+  -- completely unchanged -- this is the common case, and the fast path
+  -- (a line with no backtick at all) is only half the guarantee.
+  result = FencedCode("test.md", .resources~ProsePlainCode)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('`plain code`') > 0, -
+    "Plain code: inline code with no {.rexx-*} attribute is left untouched")
+
+::Method test_prose_no_backtick_untouched
+  -- The fast path: a line with no backtick at all must come back identical.
+  result = FencedCode("test.md", .resources~ProseNoBacktick)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos("Plain prose, nothing special here.") > 0, -
+    "No backtick: a line with no backtick at all is returned unchanged")
+
+/******************************************************************************/
+/* Auto-parse mentions: `x`{.rexx} -- the fragment is PARSED, not tagged      */
+/*                                                                            */
+/* A `{.rexx}` mention hands its content to the same engine a fenced block    */
+/* uses (via the HTML-INLINE driver), so a fragment that "holds" colours      */
+/* token-by-token, identically to a listing of the same source; a fragment    */
+/* that does not hold raises Syntax and is shown as an in-situ red shout.      */
+/******************************************************************************/
+
+::Method test_prose_autoparse_directive
+  -- A complete directive holds: every token gets its real class, the same
+  -- classes a fenced block would give the same source.
+  result = FencedCode("test.md", .resources~ProseAutoDirective)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-dkw">CLASS</span>') > 0, -
+    "Auto-parse: ::CLASS directive keyword tokenises to rx-dkw")
+  self~assertTrue(flat~pos('<span class="rx-dskw">SubClass</span>') > 0, -
+    "Auto-parse: SubClass subkeyword tokenises to rx-dskw")
+
+::Method test_prose_autoparse_wrapper
+  -- The tokens sit inside the SAME chip a by-element mention uses, but the
+  -- inner <code> carries only class "rexx" (the tokens carry their own).
+  result = FencedCode("test.md", .resources~ProseAutoDirective)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="highlight-rexx-dark"><code class="rexx">') > 0, -
+    "Auto-parse: wrapped in the highlight-rexx-<style> chip with a plain rexx <code>")
+
+::Method test_prose_autoparse_clause
+  -- A complete clause holds too: keywords, variable and operator all coloured.
+  result = FencedCode("test.md", .resources~ProseAutoClause)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-kw">If</span>') > 0, -
+    "Auto-parse: If keyword in a complete clause tokenises to rx-kw")
+
+::Method test_prose_autoparse_matches_fenced
+  -- The whole point of reusing the engine: a fragment and a fenced block of
+  -- the SAME source produce the SAME token spans, so they render identically.
+  result = FencedCode("test.md", .resources~ProseAutoMatchesFenced)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-dkw">CLASS</span>') > 0, -
+    "Auto-parse matches fenced: the mention emits the same rx-dkw span...")
+  -- ...and the fenced block below it emits that exact same span too.
+  count = 0
+  pos   = 1
+  Loop Forever
+    pos = flat~pos('<span class="rx-dkw">CLASS</span>', pos)
+    If pos == 0 Then Leave
+    count += 1
+    pos += 1
+  End
+  self~assertEquals(2, count, -
+    "Auto-parse matches fenced: mention and fenced block emit the identical span")
+
+::Method test_prose_autoparse_broken_shouts
+  -- Via A: a fragment that does not hold (an incomplete DO) raises Syntax and
+  -- is rendered as a red in-situ shout carrying the offending fragment -- no
+  -- line number, no reconstruction (the fragment IS its own context).
+  result = FencedCode("test.md", .resources~ProseAutoBroken)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "Via A: a fragment that does not hold gets the rx-fragment-error class")
+  self~assertTrue(flat~pos('Do i = 1 To</code>') > 0, -
+    "Via A: the offending fragment itself is shown inside the shout")
+
+::Method test_prose_autoparse_broken_no_line_number
+  -- The shout must NOT carry a line number or source reconstruction the way a
+  -- fenced block's --continue trap does: the fragment is in the prose already.
+  result = FencedCode("test.md", .resources~ProseAutoBroken)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('line') == 0 | flat~pos('Do i = 1 To</code>') > 0, -
+    "Via A: no line-number ceremony -- just the fragment in a red chip")
+
+::Method test_prose_autoparse_style_attr
+  -- `{.rexx style=light}` -- the style= attribute applies to an auto-parse
+  -- mention just as to a by-element one, overriding the document default.
+  result = FencedCode("test.md", .resources~ProseAutoStyleAttr)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="highlight-rexx-light"><code class="rexx">') > 0, -
+    "Auto-parse style attr: style=light overrides the document default for this chip")
+
+::Method test_prose_byelement_still_distinct
+  -- {.rexx-variable} (by-element) and {.rexx} (auto-parse) share the "{.rexx"
+  -- opening but must NOT be confused: a by-element mention still tags one
+  -- token and does NOT go through the parser.
+  result = FencedCode("test.md", .resources~ProseByElementAndAuto)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-var">foo</code>') > 0, -
+    "Coexistence: the by-element {.rexx-variable} still tags one token, unparsed")
+  self~assertTrue(flat~pos('<span class="rx-kw">Say</span>') > 0, -
+    "Coexistence: the {.rexx} alongside it is parsed into tokens")
+
+/******************************************************************************/
+/* The semantic keyword family: instruction / subkeyword / directive /        */
+/* directive-subkeyword. Named by what the author asserts the word IS, not    */
+/* by the syntactic role it would take in an unwritten context. Each maps to  */
+/* a distinct element category (kw/skw/dkw/dskw), so a mentioned word shares   */
+/* its colour with the same word tokenised inside a fence.                    */
+/******************************************************************************/
+
+::Method test_prose_instruction_mention
+  -- The headline case: `Expose`{.rexx keyword} -> rx-kw, covering every
+  -- keyword instruction with one diaphanous public name.
+  result = FencedCode("test.md", .resources~ProseInstruction)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-kw">Expose</code>') > 0, -
+    "Semantic: rexx-keyword resolves to rx-kw")
+
+::Method test_prose_subkeyword_mention
+  result = FencedCode("test.md", .resources~ProseSubkeyword)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-skw">Until</code>') > 0, -
+    "Semantic: rexx-subkeyword resolves to rx-skw")
+
+::Method test_prose_directive_subkeyword_mention
+  result = FencedCode("test.md", .resources~ProseDirectiveSubkeyword)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-dskw">Subclass</code>') > 0, -
+    "Semantic: rexx directive subkeyword resolves to rx-dskw")
+
+::Method test_prose_same_word_different_category
+  -- The point of semantic naming: the SAME word (Expose) is an instruction in
+  -- one plane and a directive-subkeyword in the other. The author's chosen
+  -- name decides which class it gets -- rx-kw here, rx-dskw there.
+  result = FencedCode("test.md", .resources~ProseExposeBothWays)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-kw">Expose</code>') > 0, -
+    "Semantic: Expose asserted as instruction -> rx-kw")
+  self~assertTrue(flat~pos('<code class="rexx rx-dskw">Expose</code>') > 0, -
+    "Semantic: the same Expose asserted as directive-subkeyword -> rx-dskw")
+
+::Method test_prose_instruction_matches_fenced
+  -- A mentioned instruction and a fenced-block keyword of the same word must
+  -- carry the identical class string, so they render in the same colour.
+  result = FencedCode("test.md", .resources~ProseInstructionMatchesFenced)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-kw">Say</code>') > 0, -
+    "Semantic match: the mention carries rx-kw...")
+  self~assertTrue(flat~pos('<span class="rx-kw">Say</span>') > 0, -
+    "Semantic match: ...and the fenced block gives Say the SAME rx-kw")
+
+/******************************************************************************/
+/* The string-shaped call kludge (#3-calls). A taken constant written as a    */
+/* STRING and used as a call/function name. A bare string in isolation is just */
+/* a string, so we synthesise the call context (`NAME()` or `Call NAME`), let  */
+/* the engine tokenise, trim the scaffolding, and relabel the base class to    */
+/* what the author's tag asserts -- keeping the engine's structural subclasses */
+/* (rx-oquo/rx-cquo/rx-ssuf). Only STRING-shaped content takes this path; a    */
+/* bare name still goes through the generic by-element route.                  */
+/******************************************************************************/
+
+::Method test_prose_call_string_function_separates_quotes
+  -- The whole reason the kludge exists: a string call name gets its opening and
+  -- closing quotes their OWN spans (rx-oquo/rx-cquo), not one flat monochrome
+  -- class over the entire "..." the generic by-element path would give.
+  result = FencedCode("test.md", .resources~ProseCallStringFunction)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-bif-func rx-oquo">"</span>') > 0, -
+    "Call string function: the opening quote gets its own rx-oquo span")
+  self~assertTrue(flat~pos('<span class="rx-const rx-bif-func rx-cquo">"</span>') > 0, -
+    "Call string function: the closing quote gets its own rx-cquo span")
+  self~assertTrue(flat~pos('<span class="rx-const rx-bif-func">44415445</span>') > 0, -
+    "Call string function: the body carries the base class without a subclass")
+
+::Method test_prose_call_string_function_no_paren_scaffold
+  -- The synthesised `()` used to make the engine classify must NOT survive into
+  -- the output: no rx-spe spans leak from the function-form scaffolding.
+  result = FencedCode("test.md", .resources~ProseCallStringFunction)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-spe') == 0, -
+    "Call string function: the synthesised () scaffolding is trimmed away")
+
+::Method test_prose_call_string_subroutine_no_call_scaffold
+  -- Subroutine form synthesises `Call NAME`; the `Call` keyword span and the
+  -- whitespace after it are scaffolding and must be trimmed, leaving only the
+  -- constant's spans.
+  result = FencedCode("test.md", .resources~ProseCallStringSubroutine)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-bif-proc rx-oquo">"</span>') > 0, -
+    "Call string subroutine: quote gets its own rx-oquo with the -proc base")
+  self~assertTrue(flat~pos('<span class="rx-kw">Call</span>') == 0, -
+    "Call string subroutine: the synthesised Call keyword is trimmed away")
+
+::Method test_prose_call_string_matches_fenced
+  -- The heart of the design: the kludge's core spans are BYTE-FOR-BYTE what a
+  -- fenced `Call "44415445"X` emits, minus the Call+whitespace head. We assert
+  -- the four constant spans appear from the mention AND again from the fence.
+  result = FencedCode("test.md", .resources~ProseCallStringMatchesFenced)
+  flat   = result~makeString('L', "0A"x)
+  Do span Over .Array~of( -
+      '<span class="rx-const rx-bif-proc rx-oquo">"</span>', -
+      '<span class="rx-const rx-bif-proc">44415445</span>', -
+      '<span class="rx-const rx-bif-proc rx-cquo">"</span>', -
+      '<span class="rx-const rx-bif-proc rx-ssuf">X</span>' )
+    count = 0
+    pos   = 1
+    Loop Forever
+      pos = flat~pos(span, pos)
+      If pos == 0 Then Leave
+      count += 1
+      pos += 1
+    End
+    self~assertEquals(2, count, -
+      "Call string matches fenced: each constant span appears in both mention and fence")
+  End
+
+::Method test_prose_call_string_suffix_preserved
+  -- A valid B/X suffix survives with its own rx-ssuf span (inherited free from
+  -- the engine, since the synthesis parses the whole literal).
+  result = FencedCode("test.md", .resources~ProseCallStringFunction)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-bif-func rx-ssuf">X</span>') > 0, -
+    "Call string suffix: a valid X suffix keeps its own rx-ssuf span")
+
+::Method test_prose_call_tag_overrides_engine_guess
+  -- Decision 2 (JMB): the BASE class is what the author's tag asserts, not what
+  -- the engine deduces from the content. `"Date"` in mixed case would parse as
+  -- EXTERNAL, but tagged builtin-function it must come out rx-bif-func.
+  result = FencedCode("test.md", .resources~ProseCallTagOverrides)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-bif-func">Date</span>') > 0, -
+    "Call tag overrides: the author's builtin tag wins over the engine's external guess")
+  self~assertTrue(flat~pos('rx-ext-func') == 0, -
+    "Call tag overrides: no trace of the engine's deduced external class remains")
+
+::Method test_prose_call_bad_suffix_shouts
+  -- Decision 1 (JMB): an illegal suffix (S is not in the non-TUTOR {B,X} set) on
+  -- something the author asserts is a call is OUR error to shout -- we refuse to
+  -- synthesise and emit an honest error chip, never plausible-but-wrong HTML.
+  result = FencedCode("test.md", .resources~ProseCallBadSuffix)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "Call bad suffix: an illegal suffix produces an honest error chip")
+  self~assertTrue(flat~caselessPos('suffix') > 0, -
+    "Call bad suffix: the error message names the suffix as the problem")
+
+::Method test_prose_suffix_tutor_accepted_when_unicode_on
+  -- TUTOR/unicode widens the legal string-suffix set from {B,X} to {B,X,Y,P,G,T,U}
+  -- (mirroring the engine's Scanner). With unicode enabled -- here via the document
+  -- default options, exactly as the YAML prologue / CLI flag / fence would set it --
+  -- a graphemes-suffixed constant `"..."G` must be ACCEPTED, keeping its rx-ssuf span.
+  defaultOptions.         = 0
+  defaultOptions.default  = "unicode"
+  result = FencedCode("test.md", .resources~ProseConstTutorSuffix, "dark", defaultOptions.)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-ssuf">G</span>') > 0, -
+    "TUTOR suffix on: a G suffix is accepted and keeps its own rx-ssuf span")
+  self~assertTrue(flat~caselessPos('invalid string suffix') == 0, -
+    "TUTOR suffix on: no error chip is emitted for a legal TUTOR suffix")
+
+::Method test_prose_suffix_tutor_rejected_when_unicode_off
+  -- The SAME `"..."G` constant, but with unicode OFF (no dialect in the default
+  -- options), must be REJECTED: G is a TUTOR-only suffix, so without TUTOR the
+  -- engine would split the literal in two. Decision 1 (JMB): we shout, honestly.
+  result = FencedCode("test.md", .resources~ProseConstTutorSuffix)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "TUTOR suffix off: a G suffix without unicode produces an honest error chip")
+  self~assertTrue(flat~caselessPos('suffix') > 0, -
+    "TUTOR suffix off: the error message names the suffix as the problem")
+
+::Method test_default_options_multiword_issue43
+  -- GitHub issue #43 (JLF): md2html --default "executor style=vim-light-zellner"
+  -- died with 88.900 "Invalid options 'r style=vim-light-zellner}'". The prose
+  -- facade hands ParseOptions the BARE "{...}" (no language word) and an old
+  -- ParseOptions stripped the word blindly (SubStr(options,9)), eating "{executo".
+  -- Any non-empty default broke; the multi-word one is JLF's exact case.
+  defaultOptions.         = 0
+  defaultOptions.default  = "executor style=vim-light-zellner"
+  result = FencedCode("test.md", .resources~DefaultOptionsIssue43, "dark", -
+    defaultOptions.)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('highlight-rexx-vim-light-zellner') > 0, -
+    "Issue 43: the block takes style= from the document default options")
+  self~assertTrue(flat~pos('rx-fragment-error') == 0, -
+    "Issue 43: the prose mention is processed without an error chip")
+  -- A single-word default (no style=) must work too
+  defaultOptions.default  = "executor"
+  result = FencedCode("test.md", .resources~Basic, "dark", defaultOptions.)
+  self~assertTrue(result~makeString('L', "0A"x)~pos('highlight-rexx-dark') > 0, -
+    "Issue 43: a single-word default keeps the document style")
+
+::Method test_prose_suffix_bx_valid_without_tutor
+  -- Guard against over-gating: B and X are legal ALWAYS, TUTOR or not. With unicode
+  -- off, an X-suffixed constant must still be accepted (no regression from the gate).
+  result = FencedCode("test.md", .resources~ProseConstXSuffix)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~caselessPos('invalid string suffix') == 0, -
+    "BX always valid: an X suffix is accepted even with unicode off")
+  self~assertTrue(flat~pos('rx-ssuf">X</span>') > 0, -
+    "BX always valid: the X suffix keeps its own rx-ssuf span")
+
+::Method test_prose_span_extra_attr_executor_accepted
+  -- Extra attributes on a code span, blank-separated after the class, exactly
+  -- as a fence carries them after "rexx" (see the FencedCode doc). `{.rexx
+  -- executor}` must enable Executor for THIS span, so Executor-only syntax
+  -- (named arguments `name:value`) parses and highlights instead of shouting.
+  result = FencedCode("test.md", .resources~ProseSpanExecutorAttr)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-argument-name') > 0, -
+    "Span extra-attr: {.rexx executor} enables Executor named args (rx-argument-name)")
+  self~assertTrue(flat~pos('rx-fragment-error') == 0, -
+    "Span extra-attr: {.rexx executor} parses cleanly, no error chip")
+
+::Method test_prose_span_no_attr_shouts
+  -- The SAME fragment WITHOUT the executor attribute must NOT parse: named
+  -- arguments are Executor-only, so a bare {.rexx} auto-parse shouts.
+  result = FencedCode("test.md", .resources~ProseSpanNoAttr)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "Span extra-attr: bare {.rexx} on Executor-only syntax shouts (no attr)")
+
+::Method test_prose_span_extra_attr_unicode_byelement
+  -- Extra attrs work on the BY-ELEMENT family too, not just auto-parse:
+  -- `{.rexx constant value unicode}` widens the suffix set so a TUTOR suffix
+  -- (G) is accepted on a string-shaped taken constant.
+  result = FencedCode("test.md", .resources~ProseSpanUnicodeAttr)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-ssuf">G</span>') > 0, -
+    "Span extra-attr: {.rexx constant value unicode} accepts the TUTOR G suffix")
+  self~assertTrue(flat~caselessPos('invalid string suffix') == 0, -
+    "Span extra-attr: unicode on the span, no suffix error")
+
+::Method test_prose_span_extra_attr_no_leak
+  -- CRITICAL: per-mention options must be an independent COPY. Two mentions on
+  -- one line, the FIRST enabling executor and the SECOND bare: the second must
+  -- NOT inherit executor (it would if the stem were shared, not copied). So the
+  -- second, Executor-only, must shout. Guards against the ooRexx stem-sharing
+  -- trap (`a. = b.` shares; needs ~copy).
+  result = FencedCode("test.md", .resources~ProseSpanAttrLeak)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "Span extra-attr: the attr does not leak to the next mention (second shouts)")
+  self~assertTrue(flat~pos('rx-argument-name') > 0, -
+    "Span extra-attr: the FIRST mention still parses with executor (leak test sanity)")
+
+::Method test_prose_call_bare_shortcut_is_subroutine
+  -- The bare shortcut (no -function/-subroutine) resolves to the subroutine
+  -- subcategory, per the readme. `"DATE"`{.rexx builtin} -> rx-bif-proc.
+  result = FencedCode("test.md", .resources~ProseCallBareShortcut)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-bif-proc rx-oquo">"</span>') > 0, -
+    "Call bare shortcut: {.rexx builtin} resolves to the subroutine class rx-bif-proc")
+
+::Method test_prose_call_empty_string_is_valid
+  -- An empty string is a perfectly valid call name in Rexx (`Call ("")` runs a
+  -- routine labelled ""). It must tokenise as open-quote, empty body, close-quote
+  -- -- three spans -- not be rejected.
+  result = FencedCode("test.md", .resources~ProseCallEmptyString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-ext-proc rx-oquo">"</span>') > 0, -
+    "Call empty string: the empty string opens with its own rx-oquo span")
+  self~assertTrue(flat~pos('<span class="rx-const rx-ext-proc rx-cquo">"</span>') > 0, -
+    "Call empty string: ...and closes with its own rx-cquo span")
+  self~assertTrue(flat~pos('rx-fragment-error') == 0, -
+    "Call empty string: it is NOT rejected -- an empty call name is valid Rexx")
+
+::Method test_prose_call_bare_name_not_kludged
+  -- Guard: the call tags ALSO mark bare names (`Length`{.rexx builtin function}),
+  -- which the generic by-element path handles -- one element, one flat class is
+  -- correct there. The kludge must NOT steal the bare case: it fires only on
+  -- STRING-shaped content. A bare Length stays the flat monochrome mention.
+  result = FencedCode("test.md", .resources~ProseBuiltinFunction)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-bif-func">Length</code>') > 0, -
+    "Bare-name guard: a non-string builtin-function mention stays the flat generic chip")
+  self~assertTrue(flat~pos('rx-oquo') == 0, -
+    "Bare-name guard: no quote spans -- the kludge did not touch the bare name")
+
+/******************************************************************************/
+/* General taken constants in STRING form (this session's batch). Same beast   */
+/* as the calls, different molds: directive names (method/class/routine/       */
+/* requires) synthesise `::Keyword "X"`, label synthesises `Signal "X"`, and   */
+/* environment `Address "X"`. Each string gets its quotes as their OWN spans    */
+/* (rx-oquo/rx-cquo), and the base class is what the author's tag asserts.     */
+/******************************************************************************/
+
+::Method test_prose_method_string_separates_quotes
+  result = FencedCode("test.md", .resources~ProseMethodString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-method rx-oquo">"</span>') > 0, -
+    "Method string: the opening quote gets its own rx-oquo span")
+  self~assertTrue(flat~pos('<span class="rx-const rx-method">Bark</span>') > 0, -
+    "Method string: the body carries rx-method without a subclass")
+  self~assertTrue(flat~pos('<span class="rx-const rx-method rx-cquo">"</span>') > 0, -
+    "Method string: the closing quote gets its own rx-cquo span")
+
+::Method test_prose_method_string_no_directive_scaffold
+  -- The synthesised `::Method ` head (rx-dir + rx-dkw + rx-ws) must be trimmed:
+  -- no directive-start or directive-keyword spans leak into the mention.
+  result = FencedCode("test.md", .resources~ProseMethodString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-dir') == 0, -
+    "Method string: the synthesised :: directive head is trimmed away")
+  self~assertTrue(flat~pos('rx-dkw') == 0, -
+    "Method string: the synthesised directive keyword is trimmed away")
+
+::Method test_prose_class_string
+  result = FencedCode("test.md", .resources~ProseClassString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-class rx-oquo">"</span>') > 0, -
+    "Class string: the opening quote gets its own rx-oquo with the rx-class base")
+  self~assertTrue(flat~pos('<span class="rx-const rx-class">Animal</span>') > 0, -
+    "Class string: the body carries rx-class")
+
+::Method test_prose_routine_string
+  result = FencedCode("test.md", .resources~ProseRoutineString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-routine rx-cquo">"</span>') > 0, -
+    "Routine string: the closing quote gets its own rx-cquo with the rx-routine base")
+
+::Method test_prose_requires_string
+  -- Distinct from test_prose_requires_mention, which is the BARE (symbol) form.
+  -- Here the requires target is a quoted string, so it takes the kludge.
+  result = FencedCode("test.md", .resources~ProseRequiresString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-requires rx-oquo">"</span>') > 0, -
+    "Requires string: the quoted target gets its quotes as their own spans")
+  self~assertTrue(flat~pos('<span class="rx-const rx-requires">utils.rex</span>') > 0, -
+    "Requires string: the body carries rx-requires")
+
+::Method test_prose_label_string
+  -- label synthesises `Signal "X"`, trimming the rx-kw Signal + rx-ws head.
+  result = FencedCode("test.md", .resources~ProseLabelString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-label rx-oquo">"</span>') > 0, -
+    "Label string: the quoted label gets its quotes as their own spans")
+  self~assertTrue(flat~pos('<span class="rx-kw">Signal</span>') == 0, -
+    "Label string: the synthesised Signal keyword is trimmed away")
+
+::Method test_prose_environment_string
+  -- environment synthesises `Address "X"`, trimming the rx-kw Address + rx-ws head.
+  result = FencedCode("test.md", .resources~ProseEnvironmentString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-environment rx-oquo">"</span>') > 0, -
+    "Environment string: the quoted environment gets its quotes as their own spans")
+  self~assertTrue(flat~pos('<span class="rx-kw">Address</span>') == 0, -
+    "Environment string: the synthesised Address keyword is trimmed away")
+
+::Method test_prose_method_string_matches_fenced
+  -- The core spans of the mention are byte-for-byte a fenced `::Method "Bark"`'s
+  -- name spans. We assert each of the three constant spans appears from the
+  -- mention AND from the fence below it.
+  result = FencedCode("test.md", .resources~ProseMethodStringMatchesFenced)
+  flat   = result~makeString('L', "0A"x)
+  Do span Over .Array~of( -
+      '<span class="rx-const rx-method rx-oquo">"</span>', -
+      '<span class="rx-const rx-method">Bark</span>', -
+      '<span class="rx-const rx-method rx-cquo">"</span>' )
+    count = 0
+    pos   = 1
+    Loop Forever
+      pos = flat~pos(span, pos)
+      If pos == 0 Then Leave
+      count += 1
+      pos += 1
+    End
+    self~assertEquals(2, count, -
+      "Method string matches fenced: each name span appears in both mention and fence")
+  End
+
+::Method test_prose_method_tag_overrides_engine_guess
+  -- Decision 2 for the general batch: the synthesis keyword is always `::Method`,
+  -- but a tag of {.rexx-class} must still relabel the base to rx-class -- the tag
+  -- wins over the synthesis keyword, exactly as it wins over content deduction.
+  result = FencedCode("test.md", .resources~ProseClassString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-method') == 0, -
+    "Constant tag overrides: no rx-method leaks from the synthesis keyword")
+
+::Method test_prose_method_bare_still_generic
+  -- The general-constant tags also mark BARE names; those stay on the generic
+  -- by-element path. `Bark`{.rexx method} (no quotes) is the flat monochrome chip.
+  result = FencedCode("test.md", .resources~ProseMethodBare)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-method">Bark</code>') > 0, -
+    "Bare method: a non-string method mention stays the flat generic chip")
+  self~assertTrue(flat~pos('rx-oquo') == 0, -
+    "Bare method: no quote spans -- the kludge did not touch the bare name")
+
+::Method test_prose_resource_string
+  -- resource used to be deferred (its ::Resource fenced form needs a multi-line
+  -- body), but the auto-parse-the-string-alone approach needs no context, so a
+  -- string-shaped resource name now takes the kludge like any other: quotes as
+  -- their own spans, rx-resource base from the tag.
+  result = FencedCode("test.md", .resources~ProseResourceString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-resource rx-oquo">"</span>') > 0, -
+    "Resource string: the quoted name gets its quotes as their own spans")
+  self~assertTrue(flat~pos('rx-fragment-error') == 0, -
+    "Resource string: it does not shout")
+
+::Method test_prose_resource_delimiter_string
+  result = FencedCode("test.md", .resources~ProseResourceDelimiterString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-res-delimiter rx-oquo">"</span>') > 0, -
+    "Resource-delimiter string: the quoted delimiter gets its quotes as their own spans")
+
+::Method test_prose_constant_value_string
+  result = FencedCode("test.md", .resources~ProseConstantValueString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-constant-value rx-oquo">"</span>') > 0, -
+    "Constant-value string: the quoted value gets its quotes as their own spans")
+
+::Method test_prose_annotation_value_string
+  result = FencedCode("test.md", .resources~ProseAnnotationValueString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-const rx-annotation-value rx-oquo">"</span>') > 0, -
+    "Annotation-value string: the quoted value gets its quotes as their own spans")
+
+::Method test_prose_namespace_string_not_kludged
+  -- namespace is SYMBOL-ONLY: `::Requires "a" Namespace "X"` raises "Symbol
+  -- expected after NAMESPACE keyword", so a string namespace is not valid Rexx.
+  -- A string-shaped namespace mention must NOT take the kludge (which would emit
+  -- HTML for a construct the language rejects); it falls through to the generic
+  -- by-element path, and never shouts.
+  result = FencedCode("test.md", .resources~ProseNamespaceString)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-oquo') == 0, -
+    "Namespace string: symbol-only, so the kludge does not fire (no quote spans)")
+  self~assertTrue(flat~pos('rx-fragment-error') == 0, -
+    "Namespace string: it does not shout -- it takes the generic path")
+
+-- Section 4/5/6 coverage: operators, assignments and special characters.
+-- A lone operator ("the `+` operator") cannot be parsed by {.rexx}, so it is
+-- published by element name. By default FencedCode uses operator=/special=/
+-- assignment="group", so a mention emits the generic tag (rx-op / rx-spe / rx-asg);
+-- the specific token appears only when the document asks for detail/full.
+
+::Method test_prose_operator_mention
+  -- Default operator=group: the generic "rx-op" tag, not the specific token.
+  result = FencedCode("test.md", .resources~ProseOperatorPlus)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">+</code>') > 0, -
+    "Prose mention: rexx-plus resolves to the generic 'rx-op' under operator=group")
+
+::Method test_prose_operator_not_uses_rexxref_name
+  -- rexxref calls "\" the NOT operator; the public name follows rexxref, not
+  -- the engine's internal "negation".
+  result = FencedCode("test.md", .resources~ProseOperatorNot)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">\</code>') > 0, -
+    "Prose mention: rexx-not (rexxref's name) resolves to an operator tag")
+
+::Method test_prose_operator_detail_gives_specific_token
+  -- operator=detail: the teaching case -- only "the sum" lights up (rx-add).
+  opts. = ""
+  opts.default = "operator=detail"
+  result = FencedCode("test.md", .resources~ProseOperatorPlus, "dark", opts.)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-add">+</code>') > 0, -
+    "Prose mention: rexx-plus resolves to specific 'rx-add' under operator=detail")
+
+::Method test_prose_strict_operator_mention
+  -- A strict comparison, "strict-" prefix spelled out (not the engine's "st-").
+  result = FencedCode("test.md", .resources~ProseOperatorStrict)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">==</code>') > 0, -
+    "Prose mention: rexx-strict-equal resolves via the operator axis")
+
+::Method test_prose_assignment_mention
+  -- Assignments are their own engine axis (asg), distinct from operators.
+  result = FencedCode("test.md", .resources~ProseAssignmentPlus)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-asg">+=</code>') > 0, -
+    "Prose mention: rexx-assign-plus resolves to the generic 'rx-asg' axis")
+
+::Method test_prose_special_mention
+  -- A special character (special=group by default -> generic "rx-spe").
+  result = FencedCode("test.md", .resources~ProseSpecialComma)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-spe">,</code>') > 0, -
+    "Prose mention: rexx-comma resolves to the generic 'rx-spe' tag")
+
+::Method test_prose_special_brace_mention
+  -- Curly brace: the glyph is written directly; lookup gives it rx-spe.
+  result = FencedCode("test.md", .resources~ProseSpecialBrace)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-spe">{</code>') > 0, -
+    "Glyph lookup: `{`{.rexx} resolves to the generic 'rx-spe' tag")
+
+/******************************************************************************/
+/* Prose glyph lookup, modifiers, and the "=" catch (v167 redesign)          */
+/* ----------------------------------------------------------------          */
+/* A lone glyph inside {.rexx} colours by ProseSymbolTable lookup (no name);  */
+/* five symbol modifiers disambiguate the ambiguous glyphs, "expression"      */
+/* reads a fragment as an expression, and a bare "=" shouts a helpful error.  */
+/******************************************************************************/
+
+::Method test_glyph_multiply
+  -- The former {.rexx-multiply} name is gone: the glyph itself is the API.
+  result = FencedCode("test.md", .resources~GlyphMultiply)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">*</code>') > 0, -
+    "Glyph lookup: `*`{.rexx} resolves to rx-op")
+
+::Method test_glyph_power_multichar
+  -- A multi-character operator resolves too (** is one token, not * then *).
+  result = FencedCode("test.md", .resources~GlyphPower)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">**</code>') > 0, -
+    "Glyph lookup: `**`{.rexx} resolves to rx-op as a single token")
+
+::Method test_glyph_comma_not_via_leniency
+  -- The "," resolves by LOOKUP, not by ooRexx's non-ANSI acceptance of a
+  -- trailing continuation comma. It must be rx-spe, cleanly.
+  result = FencedCode("test.md", .resources~GlyphComma)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-spe">,</code>') > 0, -
+    "Glyph lookup: `,`{.rexx} resolves to rx-spe by lookup, not by leniency")
+
+::Method test_glyph_default_greater_than
+  -- ">" defaults to comparison (greater-than), not the reference sense.
+  result = FencedCode("test.md", .resources~GlyphGreater)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">&gt;</code>') > 0, -
+    "Glyph lookup: `>`{.rexx} defaults to the comparison operator (rx-op)")
+
+::Method test_mode_prefix_minus
+  -- {.rexx prefix} forces the unary sense of "-".
+  result = FencedCode("test.md", .resources~ModePrefixMinus)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">-</code>') > 0, -
+    "Mode prefix: `-`{.rexx prefix} resolves to an operator tag")
+
+::Method test_mode_reference_greater
+  -- {.rexx reference} forces the reference sense of ">".
+  result = FencedCode("test.md", .resources~ModeReferenceGreater)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">&gt;</code>') > 0, -
+    "Mode reference: `>`{.rexx reference} resolves to an operator tag")
+
+::Method test_mode_comparison_equal
+  -- {.rexx comparison} resolves "=" to the comparison operator.
+  result = FencedCode("test.md", .resources~ModeComparisonEqual)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">=</code>') > 0, -
+    "Mode comparison: `=`{.rexx comparison} resolves to an operator tag")
+
+::Method test_mode_assignment_equal
+  -- {.rexx assignment} resolves "=" to the assignment axis (rx-asg).
+  result = FencedCode("test.md", .resources~ModeAssignmentEqual)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-asg">=</code>') > 0, -
+    "Mode assignment: `=`{.rexx assignment} resolves to the rx-asg axis")
+
+::Method test_equal_bare_shouts
+  -- A bare "=" with no modifier is ambiguous: our own helpful shout, naming
+  -- the two modifiers, NOT the parser's generic "Invalid expression".
+  result = FencedCode("test.md", .resources~EqualBare)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "Bare =: produces an error chip")
+  self~assertTrue(flat~pos('Ambiguous operator') > 0, -
+    "Bare =: the message names the ambiguity")
+  self~assertTrue(flat~pos('comparison or assignment modifier') > 0, -
+    "Bare =: the message points to the two modifiers")
+
+::Method test_mode_prefix_off_domain_shouts
+  -- prefix on something that is not +/- shouts, naming its domain.
+  result = FencedCode("test.md", .resources~ModePrefixOffDomain)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "prefix off-domain: produces an error chip")
+  self~assertTrue(flat~pos('only applies to + and -') > 0, -
+    "prefix off-domain: the message names the domain")
+
+::Method test_mode_reference_off_domain_shouts
+  -- reference on something that is not </> shouts.
+  result = FencedCode("test.md", .resources~ModeReferenceOffDomain)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "reference off-domain: produces an error chip")
+  self~assertTrue(flat~pos('only applies to &lt; and &gt;') > 0, -
+    "reference off-domain: the message names the domain")
+
+::Method test_mode_comparison_off_domain_shouts
+  -- comparison on something that is not "=" shouts.
+  result = FencedCode("test.md", .resources~ModeComparisonOffDomain)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('only applies to =') > 0, -
+    "comparison off-domain: the message names the domain")
+
+::Method test_mode_expression_peels_parens
+  -- `a = b`{.rexx expression}: wrap in (), parse, peel the synthetic parens.
+  -- The result must contain a/=/b as tokens and NOT the "(" or ")" spans.
+  result = FencedCode("test.md", .resources~ModeExpression)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-var">a</span>') > 0, -
+    "expression: 'a' is coloured as a variable")
+  self~assertTrue(flat~pos('<span class="rx-op">=</span>') > 0, -
+    "expression: '=' is coloured as an operator (comparison, not assignment)")
+  self~assertTrue(flat~pos('<span class="rx-var">b</span>') > 0, -
+    "expression: 'b' is coloured as a variable")
+  self~assertTrue(flat~pos('>(<') == 0, -
+    "expression: the synthetic opening parenthesis is peeled off")
+  self~assertTrue(flat~pos('>)<') == 0, -
+    "expression: the synthetic closing parenthesis is peeled off")
+
+::Method test_mode_expression_illformed_shouts
+  -- An expression that does not hold even inside () shouts (passed through).
+  result = FencedCode("test.md", .resources~ModeExpressionBad)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
+    "expression ill-formed: produces an error chip")
+
+::Method test_hyphen_form_gone
+  -- The hyphen form is retired (hard cut): {.rexx-method} is no longer a
+  -- recognised class, so the mention is left verbatim, dot and all.
+  result = FencedCode("test.md", .resources~HyphenFormGone)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('`Bark`{.rexx-method}') > 0, -
+    "Hard cut: {.rexx-method} is left verbatim (no longer recognised)")
+  self~assertTrue(flat~caselessPos('rx-const rx-method') == 0, -
+    "Hard cut: {.rexx-method} produces no method colouring")
+
+::Method test_glyph_name_gone
+  -- A former glyph name is retired: {.rexx plus} is neither a mode nor a
+  -- ProseTable name, so "plus" is not a modifier -- it is treated as a
+  -- fence-style option (which ParseOptions ignores). The glyph itself still
+  -- colours by lookup, so `+`{.rexx plus} colours the "+" as an operator and
+  -- the dead name simply does nothing. (The NAME is gone; the glyph is the API.)
+  result = FencedCode("test.md", .resources~GlyphNameGone)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">+</code>') > 0, -
+    "Hard cut: 'plus' is dead; the glyph still colours by lookup as rx-op")
+
+/******************************************************************************/
+/* program= : sibling fences fused into one logical listing                   */
+/*                                                                            */
+/* Fences sharing a program= name are one program. ProcessPrograms gathers     */
+/* the fragments, highlights the listing whole in ONE stateful pass, and cuts  */
+/* the emitted block back into one block per fragment (CutProgramBlocks); the  */
+/* slices are then dealt back into their fences' places                        */
+/* (PlaceProgramBlocks). Grouping is by a NORMALISED key (blank/dash runs ->   */
+/* single dash, uppercased -- ProgramKey), while the author's as-is name is    */
+/* preserved for a future auto-caption. These tests are the dedicated          */
+/* coverage the feature lacked: v169/v170 taught that without one, a broken    */
+/* seam passes as green. The discriminating signature of a REAL fusion is a    */
+/* clause that spans the seam (a trailing-comma continuation resolved in a     */
+/* single pass) -- cosmetic-only "fusion" cannot do that.                      */
+/*                                                                            */
+/* The cut is COLD: nothing is reopened mid-emission, so the numbering and     */
+/* line-span tests below are checking a property of the design, not of a       */
+/* clean-up pass over a damaged emission.                                      */
+/******************************************************************************/
+
+::Method countOf Private
+  -- How many times `needle` appears in `hay` (caseless). Test helper.
+  Use Strict Arg needle, hay
+  n = 0; p = 1
+  Loop Forever
+    q = hay~caselessPos(needle, p)
+    If q == 0 Then Leave
+    n += 1; p = q + 1
+  End
+  Return n
+
+::Method test_program_two_fragments_make_two_blocks
+  -- Two sibling fences with the same name fuse and are dealt back out as two
+  -- wrapper blocks in their original spots; no placeholder leaks to the output.
+  result = FencedCode("test.md", .resources~ProgramTwo)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(2, self~countOf("rx-blockwrap", flat), -
+    "program: two same-named fences produce two wrapper blocks")
+  self~assertEquals(0, flat~caselessPos("<!--rxprogram"), -
+    "program: no raw <!--rxprogram:...--> placeholder survives to output")
+
+::Method test_program_internal_marker_never_leaks
+  -- The internal seam char ('1e'x) is a private device: it must never appear
+  -- in the emitted HTML.
+  result = FencedCode("test.md", .resources~ProgramTwo)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(0, flat~pos("1e"x), -
+    "program: internal '1e'x seam marker does not leak into the output")
+
+::Method test_program_stateful_across_seam
+  -- The prize test. Fragment 1 ends with a trailing-comma continuation
+  -- ("x = 1 + ,") and fragment 2 supplies the rest ("2"). Only a genuine
+  -- fusion parses "x = 1 + 2" as ONE assignment in a single stateful pass:
+  -- exactly one rx-asg and one rx-cont, with both integers coloured (one on
+  -- each side of the seam). A non-fused pass would leave a dangling
+  -- continuation in fragment 1 (a syntax error), so seeing the clean signature
+  -- proves the seam is real.
+  result = FencedCode("test.md", .resources~ProgramSeam)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(1, self~countOf('class="rx-asg"', flat), -
+    "program seam: the continued clause is one assignment across the seam")
+  self~assertEquals(1, self~countOf('class="rx-cont"', flat), -
+    "program seam: the trailing-comma continuation is recognised")
+  self~assertEquals(2, self~countOf('rx-int', flat), -
+    "program seam: both integers colour, one on each side of the seam")
+
+::Method emptyLineSpans Private
+  -- Count empty line spans in `flat`: "<span id="rxN-M"><a ...></a></span>"
+  -- with nothing between the </a> and the </span>. These are the seam ghosts
+  -- a reopened block used to strand at its head. Test helper.
+  Use Strict Arg flat
+  n = 0; p = 1
+  Loop Forever
+    q = flat~caselessPos('<span id="rx', p)
+    If q == 0 Then Leave
+    aClose = flat~pos('</a>', q)
+    sClose = flat~pos('</span>', q)
+    If aClose > 0, sClose > 0, sClose == aClose + 4 Then n += 1
+    p = q + 1
+  End
+  Return n
+
+::Method test_program_no_empty_line_spans_at_seam
+  -- Regression guard for the reopened-block artefact: when a program is split
+  -- across a seam, the reopened block must NOT begin with empty, mis-numbered
+  -- line spans (the -3/-4/-5 ghosts). The five-line first fragment is what made
+  -- the old bug emit three ghosts. Every emitted line span must carry code, so
+  -- the empty-line-span count is zero; and numbering must continue across the
+  -- seam -- the reopened block's first line is -6, and no line reuses a
+  -- first-fragment number (-3). The block-id prefix (rxN) is assigned at run
+  -- time from a running counter, so we match on the line-number suffix only.
+  result = FencedCode("test.md", .resources~ProgramMultiline)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(0, self~emptyLineSpans(flat), -
+    "program seam: no empty line spans stranded at the head of the reopened block")
+  self~assertTrue(flat~pos('-6"><a href="#') > 0, -
+    "program seam: the reopened block's first line continues numbering at 6")
+
+::Method lineNumbersOf Private
+  -- The line-number suffix of every line span in `flat`, in emission order.
+  -- Test helper: the block-id prefix is assigned at run time, so only the
+  -- suffix is meaningful here.
+  Use Strict Arg flat
+  nums = .Array~new
+  p = 1
+  Loop Forever
+    q = flat~caselessPos('<span id="rx', p)
+    If q == 0 Then Leave
+    Parse Value SubStr(flat, q) With '<span id="rx'.'-'num'"'
+    nums~append( num )
+    p = q + 1
+  End
+  Return nums
+
+::Method test_program_numbering_is_contiguous_across_seam
+  -- The seam must not disturb the numbering ANYWHERE in the reopened block,
+  -- not merely at its first line. The old hot-cut design reopened the block
+  -- mid-emission and mis-carried the number of any line whose clause was still
+  -- in flight across the cut -- the second line of a block comment came out
+  -- numbered from the wrong origin while its neighbours were right, so a test
+  -- that only checked the first line passed while the block was visibly wrong.
+  -- The cold cut cannot do that: the listing is emitted whole and sliced after
+  -- the fact, so the numbers are simply 1..N, in order, no gaps, no repeats.
+  result = FencedCode("test.md", .resources~ProgramNumbering)
+  flat   = result~makeString('L', "0A"x)
+  nums   = self~lineNumbersOf(flat)
+  self~assertEquals(10, nums~items, -
+    "program numbering: one line span per source line, ten in all")
+  expected = .Array~new
+  Do i = 1 To 10
+    expected~append( i )
+  End
+  self~assertEquals(expected~makeString('L', ","), nums~makeString('L', ","), -
+    "program numbering: contiguous 1..10 across the seam, gaps and repeats both")
+
+::Method test_program_slices_carry_their_own_counter_origin
+  -- Continuous numbering used to be a side effect of reopening the block. Each
+  -- slice now states its own origin instead: the second slice starts at source
+  -- line 6, so its <code> resets the counter to 5. The first slice starts at 1
+  -- and needs no reset, exactly as an ordinary block does.
+  result = FencedCode("test.md", .resources~ProgramNumbering)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(1, self~countOf('--rx-start: 5;', flat), -
+    "program slices: the second slice resets the line counter to 5")
+  self~assertEquals(2, self~countOf('rx-blockwrap', flat), -
+    "program slices: two blocks, one per fragment")
+
+::Method test_program_blocks_have_distinct_ids
+  -- One emitted block carries one id; cutting it into N means N wrappers, and
+  -- a document may not repeat an id. Each slice gets its own, and its line
+  -- spans are rebranded to match, so "id of line = id of block, dash, number"
+  -- holds for every slice.
+  result = FencedCode("test.md", .resources~ProgramNumbering)
+  flat   = result~makeString('L', "0A"x)
+  -- The wrapper's id and its "rx-blockwrap" class sit on the same tag, in
+  -- whichever order; take the id from the <div ...> line that carries the class.
+  ids = .Array~new
+  Do line Over result
+    If \line~caselessContains('rx-blockwrap') Then Iterate
+    Parse Value line With 'id="'id'"'
+    ids~append( id )
+  End
+  self~assertEquals(2, ids~items, "program ids: two wrappers")
+  self~assertTrue(ids[1] \== ids[2], -
+    "program ids: the two wrappers do not share an id")
+  self~assertTrue(flat~pos('id="'ids[2]'-6"') > 0, -
+    "program ids: the second block's first line hangs off the second block's id")
+
+::Method test_program_key_normalises_case
+  -- Grouping key is uppercased: "demo" and "DEMO" are the same program.
+  -- If they did not fuse there would be two independent listings; we prove
+  -- fusion via the cross-seam continuation signature.
+  result = FencedCode("test.md", .resources~ProgramCase)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(1, self~countOf('class="rx-cont"', flat), -
+    "program key: differing case ('demo'/'DEMO') fuses into one program")
+
+::Method test_program_key_normalises_blanks_and_dashes
+  -- A quoted, blank-bearing name and its dashed form normalise to the same
+  -- key: "The Towers of Hanoi" == "the-towers-of-hanoi". They fuse.
+  result = FencedCode("test.md", .resources~ProgramBlanksDashes)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(1, self~countOf('class="rx-cont"', flat), -
+    "program key: quoted-with-blanks and dashed forms fuse (same key)")
+
+::Method test_program_quoted_name_with_blanks
+  -- A quoted value carrying blanks is accepted as the name (it does not end at
+  -- the first blank). Two quoted siblings with the same name fuse.
+  result = FencedCode("test.md", .resources~ProgramQuoted)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(2, self~countOf("rx-blockwrap", flat), -
+    "program quoted: a blank-bearing quoted name fuses its two fragments")
+  self~assertEquals(0, flat~caselessPos("<!--rxprogram"), -
+    "program quoted: no placeholder leaks")
+
+::Method test_program_distinct_names_do_not_fuse
+  -- Two DIFFERENT names are two independent programs. Each is valid on its
+  -- own; nothing fuses, so there is no cross-seam continuation. Both blocks
+  -- still render, and no placeholder leaks.
+  result = FencedCode("test.md", .resources~ProgramDistinct)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(2, self~countOf("rx-blockwrap", flat), -
+    "program distinct: two different names give two independent blocks")
+  self~assertEquals(0, self~countOf('class="rx-cont"', flat), -
+    "program distinct: no fusion, so no cross-seam continuation")
+  self~assertEquals(0, flat~caselessPos("<!--rxprogram"), -
+    "program distinct: no placeholder leaks")
+
+::Method test_program_absent_is_noop
+  -- With no program= anywhere, the fusion machinery is a no-op: an ordinary
+  -- single fence highlights exactly as it always did.
+  result = FencedCode("test.md", .resources~ProgramNone)
+  flat   = result~makeString('L', "0A"x)
+  self~assertEquals(1, self~countOf("rx-blockwrap", flat), -
+    "program absent: a lone fence still produces one block")
+  self~assertEquals(0, flat~caselessPos("<!--rxprogram"), -
+    "program absent: no fusion placeholder appears")
+  self~assertTrue(flat~caselessPos("highlight-rexx-dark") > 0, -
+    "program absent: ordinary highlighting is unaffected")
+
+--------------------------------------------------------------------------------
+-- A (v176): multi-word modifier grammar -- longest-match 3 -> 2 -> 1, one
+-- unified vocabulary (ProseModifierTable). The hyphens are gone: a modifier that
+-- used to be a hyphenated atom is now composition.
+--------------------------------------------------------------------------------
+
+-- The one 3-word modifier: "external package function". Longest-match must take
+-- all three words, not stop at "external" or "external package".
+::Method test_prose_modifier_three_words
+  result = FencedCode("test.md", .resources~ProseExtPkgFunc)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-ext-pkg-func">MyRoutine</code>') > 0, -
+    "Multi-word modifier: `external package function` (3 words) resolves to rx-ext-pkg-func")
+
+-- A 2-word modifier followed by a real attribute: the longest match consumes
+-- exactly the two vocabulary words, and `style=light` is left as an attribute
+-- (the mention is styled light, not dark). This is the guard that the
+-- longest-match never mistakes an attribute for a modifier tail.
+::Method test_prose_modifier_two_words_then_attr
+  result = FencedCode("test.md", .resources~ProseBifFuncStyled)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-bif-func">Length</code>') > 0, -
+    "Multi-word modifier: `builtin function` (2 words) resolves to rx-bif-func")
+  self~assertTrue(flat~pos("highlight-rexx-light") > 0, -
+    "Multi-word modifier: the trailing style=light attribute is honoured, not eaten")
+
+-- The 2-word "external package" shortcut (subroutine sense) must NOT be stolen
+-- by the 1-word "external": longest-match fires the 2-word entry.
+::Method test_prose_modifier_two_word_shortcut
+  result = FencedCode("test.md", .resources~ProseExtPkgShortcut)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-const rx-ext-pkg-proc">Thing</code>') > 0, -
+    "Multi-word modifier: `external package` (2 words) resolves to the subroutine class")
+
+-- blank concatenation is an OPERATOR now (not a parse mode): a named operator
+-- whose glyph is a space. It colours as rx-op, and its glyph (a single space) is
+-- preserved as the span content -- SymbolChip would have stripped it away.
+::Method test_prose_blank_concatenation_operator
+  result = FencedCode("test.md", .resources~ProseBlankConcat)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op"> </code>') > 0, -
+    "Named operator: `blank concatenation` colours as rx-op with its space glyph preserved")
+
+-- A modifier that is NOT in the vocabulary is not a modifier at all: the whole
+-- rest is attributes, so the span auto-parses. Here the content is a bare name,
+-- so it colours as a variable -- proof the unknown word did not become a modifier
+-- and did not shout.
+::Method test_prose_unknown_modifier_falls_through
+  result = FencedCode("test.md", .resources~ProseUnknownModifier)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<span class="rx-var">Foo</span>') > 0, -
+    "Unknown modifier: a non-vocabulary word is not a modifier; the span auto-parses")
+
+/******************************************************************************/
+/* Test data                                                                  */
+/******************************************************************************/
+
+::Resource Basic
+# Test
+
+```rexx
+Say "Hello, world!"
+```
+
+Done.
+::END
+
+::Resource NonRexx
+```python
+print('hello')
+```
+::END
+
+::Resource Multiple
+```rexx
+Say 1
+```
+Middle text
+```rexx
+Say 2
+```
+::END
+
+::Resource Twiddles
+~~~rexx
+Nop
+~~~
+::END
+
+::Resource Extended
+````rexx
+Nop
+````
+::END
+
+::Resource StyleLight
+```rexx {style=light}
+Nop
+```
+::END
+
+::Resource PlainBlock
+```rexx
+Nop
+```
+::END
+
+::Resource NumberLines
+```rexx {.numberLines}
+Say 1
+Say 2
+```
+::END
+
+::Resource Caption
+```rexx {caption="My listing"}
+Say 1
+```
+::END
+
+::Resource Executor
+```executor
+Nop
+```
+::END
+
+::Resource Nested
+````markdown
+```rexx
+Say 'nested'
+```
+````
+::END
+
+::Resource MissingEnd
+```rexx
+Say 1
+::END
+
+::Resource BadOption
+```rexx {bogus=value}
+Nop
+```
+::END
+
+::Resource BadOptionLate
+Text.
+
+```rexx {bogus=value}
+Nop
+```
+::END
+
+::Resource DashedStartFrom
+```rexx {.number-lines start-from=5}
+Say 5
+```
+::END
+
+::Resource BadRexx
+```rexx
+Say ((
+```
+::END
+
+::Resource EmptyBlock
+```rexx
+```
+::END
+
+::Resource Indented
+- A bullet
+
+  ```rexx
+  Say "indented"
+  ```
+
+  - After the block
+::END
+
+::Resource DeepIndent
+- Level 1
+
+  - Level 2
+
+    - Level 3
+
+      ```rexx
+      Say "deep"
+      ```
+::END
+
+::Resource IndentedTwiddles
+- A bullet
+
+  ~~~rexx
+  Nop
+  ~~~
+::END
+::Resource TabClose
+- A bullet
+
+  ```rexx
+  Nop
+	```
+
+  Tail text
+::END
+
+::Resource ProseMethod
+We call `Bark`{.rexx method} here.
+::END
+
+::Resource ProseVar
+We use `foo`{.rexx variable} here.
+::END
+
+::Resource ProseDirective
+The `::METHOD`{.rexx directive} directive creates a method.
+::END
+
+::Resource ProseDirectiveKeyword
+The `Method`{.rexx directive keyword} keyword names the directive.
+::END
+
+::Resource ProseRequires
+The `utils.rex`{.rexx requires} file is pulled in with a directive.
+::END
+
+::Resource ProseExposedVariable
+The `total`{.rexx exposed} instance variable accumulates the sum.
+::END
+
+::Resource ProseBuiltinFunction
+The `Length`{.rexx builtin function} built-in returns a count.
+::END
+
+::Resource ProseInternalShortcut
+We call `Helper`{.rexx internal} to do the work.
+::END
+
+::Resource ProseBadFragment
+A malformed directive like `::Method +`{.rexx} cannot parse on its own.
+::END
+
+::Resource ProseBareClauseKeywords
+A `Do`{.rexx} opens a loop, an `If`{.rexx} tests, and `End`{.rexx} closes.
+::END
+
+::Resource ProseKeywordLeading
+The clause `Say "hi"`{.rexx} prints a greeting.
+::END
+
+::Resource ProseBareDirectiveNoName
+The `::Method`{.rexx} directive introduces a method.
+::END
+
+::Resource ProseDirectiveWithName
+The `::Class Bar`{.rexx} directive names a class.
+::END
+
+::Resource ProseBareDirectiveStart
+The `::`{.rexx} marks the start of a directive.
+::END
+
+::Resource ProseExposedStem
+The `data.`{.rexx exposed} stem holds the accumulated values.
+::END
+
+::Resource ProseOperatorPlus
+The `+`{.rexx} operator adds two numbers.
+::END
+
+::Resource ProseOperatorNot
+The `\`{.rexx} operator negates a boolean value.
+::END
+
+::Resource ProseOperatorStrict
+The `==`{.rexx} operator compares without conversion.
+::END
+
+::Resource ProseAssignmentPlus
+The `+=`{.rexx} shorthand adds in place.
+::END
+
+::Resource ProseSpecialComma
+Arguments are separated by the `,`{.rexx} character.
+::END
+
+::Resource ProseSpecialBrace
+An attribute block opens with `{`{.rexx} in Markdown.
+::END
+
+::Resource ProseExposedCompound
+The `order.item`{.rexx exposed} compound is exposed in the method.
+::END
+
+::Resource ProseExposedNotVar
+Tagging `1 + 2`{.rexx exposed} which is not a variable is an error.
+::END
+
+::Resource ProseAroundFence
+Before the fence: `Bark`{.rexx method}.
+
+```rexx
+Nop
+```
+
+After the fence: `foo`{.rexx variable}.
+::END
+
+::Resource ProseUseDefinitionMatch
+In prose: `Bark`{.rexx method}.
+
+```rexx
+::Method Bark
+  Nop
+```
+::END
+
+::Resource ProseDoubledBacktick
+A span with an inner backtick: ``a`b``{.rexx variable}.
+::END
+
+::Resource ProseEscapedSpan
+Not a mention: ``Bark`{.rexx method}`` stays literal.
+::END
+
+::Resource ProseTypo
+An unpublished name: `x`{.rexx-clas} stays as written.
+::END
+
+::Resource ProseUnclosedSpan
+No closing backtick: `Bark{.rexx-method} here.
+::END
+
+::Resource ProseStyleAttr
+Styled to light: `foo`{.rexx variable style=light}.
+::END
+
+::Resource ProseAdjacentMentions
+Back to back: `Bark`{.rexx method}`foo`{.rexx variable} no space.
+::END
+
+::Resource ProsePlainCode
+Ordinary code: `plain code` with no attribute.
+::END
+
+::Resource ProseNoBacktick
+Plain prose, nothing special here.
+::END
+
+::Resource ProseAutoDirective
+A complete directive: `::CLASS Foo SubClass Bar`{.rexx} holds and colours.
+::END
+
+::Resource ProseAutoClause
+A complete clause: `If a = b Then Nop`{.rexx} colours fully.
+::END
+
+::Resource ProseAutoMatchesFenced
+In prose: `::CLASS Foo SubClass Bar`{.rexx}.
+
+```rexx
+::CLASS Foo SubClass Bar
+```
+::END
+
+::Resource ProseAutoBroken
+This does not hold: `Do i = 1 To`{.rexx} and so it shouts.
+::END
+
+::Resource ProseAutoStyleAttr
+Styled to light: `Say "hi"`{.rexx style=light}.
+::END
+
+::Resource ProseByElementAndAuto
+By-element `foo`{.rexx variable} beside auto-parse `Say foo`{.rexx}.
+::END
+
+::Resource ProseInstruction
+The `Expose`{.rexx keyword} instruction exposes variables.
+::END
+
+::Resource ProseSubkeyword
+The `Until`{.rexx subkeyword} connector ends a loop.
+::END
+
+::Resource ProseDirectiveSubkeyword
+The `Subclass`{.rexx directive subkeyword} in a class directive.
+::END
+
+::Resource ProseExposeBothWays
+As keyword `Expose`{.rexx keyword}, as dir-subkw `Expose`{.rexx directive subkeyword}.
+::END
+
+::Resource ProseInstructionMatchesFenced
+In prose: `Say`{.rexx keyword}.
+
+```rexx
+Say "hello"
+```
+::END
+
+::Resource ProseCallStringFunction
+The `"44415445"X`{.rexx builtin function} built-in, string-shaped with a suffix.
+::END
+
+::Resource ProseCallStringSubroutine
+Call it by name: `"DATE"`{.rexx builtin subroutine} as a subroutine.
+::END
+
+::Resource ProseCallStringMatchesFenced
+In prose: `"44415445"X`{.rexx builtin subroutine}.
+
+```rexx
+Call "44415445"X
+```
+::END
+
+::Resource ProseCallTagOverrides
+Mixed case forced to builtin: `"Date"`{.rexx builtin function}.
+::END
+
+::Resource ProseCallBadSuffix
+Illegal suffix on a call: `"Whatever"S`{.rexx builtin function} must shout.
+::END
+
+::Resource ProseCallBareShortcut
+The bare shortcut: `"DATE"`{.rexx builtin} resolves to a subroutine.
+::END
+
+::Resource ProseCallEmptyString
+An empty call name is valid: `""`{.rexx external subroutine} runs a "" routine.
+::END
+
+::Resource ProseConstTutorSuffix
+A graphemes constant: `"Ducks"G`{.rexx constant value} needs TUTOR.
+::END
+
+::Resource ProseConstXSuffix
+A hex constant: `"44415445"X`{.rexx constant value} is always legal.
+::END
+
+::Resource DefaultOptionsIssue43
+Prose: `Say "Hi"`{.rexx} before the block.
+
+```rexx
+Say "Hello, world!"
+```
+::END
+
+::Resource ProseSpanExecutorAttr
+Named args need Executor: `put(index:1, item:"one")`{.rexx executor} inline.
+::END
+
+::Resource ProseSpanNoAttr
+Same fragment, no attribute: `put(index:1, item:"one")`{.rexx} should shout.
+::END
+
+::Resource ProseSpanUnicodeAttr
+TUTOR suffix by-element: `"Ducks"G`{.rexx constant value unicode} here.
+::END
+
+::Resource ProseSpanAttrLeak
+First `put(index:1, item:"one")`{.rexx executor} then `put(index:1, item:"one")`{.rexx} end.
+::END
+
+::Resource ProseMethodString
+The `"Bark"`{.rexx method} method, named as a string.
+::END
+
+::Resource ProseClassString
+The `"Animal"`{.rexx class} class, named as a string.
+::END
+
+::Resource ProseRoutineString
+The `"helper"`{.rexx routine} routine, named as a string.
+::END
+
+::Resource ProseRequiresString
+It requires `"utils.rex"`{.rexx requires} as a quoted target.
+::END
+
+::Resource ProseLabelString
+Signal jumps to `"target"`{.rexx label} written as a string.
+::END
+
+::Resource ProseEnvironmentString
+Send it to `"SYSTEM"`{.rexx environment} as a string environment name.
+::END
+
+::Resource ProseMethodStringMatchesFenced
+In prose: `"Bark"`{.rexx method}.
+
+```rexx
+::Method "Bark"
+```
+::END
+
+::Resource ProseMethodBare
+The `Bark`{.rexx method} method as a bare symbol.
+::END
+
+::Resource ProseResourceString
+The `"cfg"`{.rexx resource} resource named as a string.
+::END
+
+::Resource ProseResourceDelimiterString
+The `"STOP"`{.rexx resource delimiter} end delimiter, as a string.
+::END
+
+::Resource ProseConstantValueString
+The constant returns `"myvalue"`{.rexx constant value} as its value.
+::END
+
+::Resource ProseAnnotationValueString
+The annotation carries `"thevalue"`{.rexx annotation value} as a string.
+::END
+
+::Resource ProseNamespaceString
+A namespace cannot be a string: `"myns"`{.rexx namespace} is symbol-only.
+::END
+
+::Resource GlyphMultiply
+The `*`{.rexx} operator multiplies two numbers.
+::END
+
+::Resource GlyphPower
+The `**`{.rexx} operator raises to a power.
+::END
+
+::Resource GlyphComma
+Arguments are separated by the `,`{.rexx} character.
+::END
+
+::Resource GlyphGreater
+The `>`{.rexx} operator compares two values.
+::END
+
+::Resource ModePrefixMinus
+The `-`{.rexx prefix} operator negates a number.
+::END
+
+::Resource ModeReferenceGreater
+The `>`{.rexx reference} operator resolves a namespace.
+::END
+
+::Resource ModeComparisonEqual
+The `=`{.rexx comparison} operator tests for equality.
+::END
+
+::Resource ModeAssignmentEqual
+The `=`{.rexx assignment} operator assigns a value.
+::END
+
+::Resource EqualBare
+The `=`{.rexx} operator is ambiguous on its own.
+::END
+
+::Resource ModePrefixOffDomain
+Misapplied: `*`{.rexx prefix} is not a prefix operator.
+::END
+
+::Resource ModeReferenceOffDomain
+Misapplied: `x`{.rexx reference} is not a reference operator.
+::END
+
+::Resource ModeComparisonOffDomain
+Misapplied: `+`{.rexx comparison} is not the equals sign.
+::END
+
+::Resource ModeExpression
+As an expression: `a = b`{.rexx expression} tests equality.
+::END
+
+::Resource ModeExpressionBad
+Ill-formed even as an expression: `a +`{.rexx expression} cannot hold.
+::END
+
+::Resource HyphenFormGone
+The old form `Bark`{.rexx-method} is no longer recognised.
+::END
+
+::Resource GlyphNameGone
+The old name `+`{.rexx plus} is no longer recognised.
+::END
+
+::Resource ProgramTwo
+
+```rexx {program=demo}
+Say 'a'
+```
+
+Prose between the fragments.
+
+```rexx {program=demo}
+Say 'b'
+```
+::END
+
+::Resource ProgramSeam
+
+```rexx {program=demo}
+x = 1 + ,
+```
+
+```rexx {program=demo}
+2
+Say x
+```
+::END
+
+::Resource ProgramCase
+
+```rexx {program=demo}
+x = 1 + ,
+```
+
+```rexx {program=DEMO}
+2
+Say x
+```
+::END
+
+::Resource ProgramBlanksDashes
+
+```rexx {program="The Towers of Hanoi"}
+x = 1 + ,
+```
+
+```rexx {program=the-towers-of-hanoi}
+2
+Say x
+```
+::END
+
+::Resource ProgramQuoted
+
+```rexx {program="Merge Sort"}
+Say 'a'
+```
+
+```rexx {program="Merge Sort"}
+Say 'b'
+```
+::END
+
+::Resource ProgramDistinct
+
+```rexx {program=alpha}
+Say 'a'
+```
+
+```rexx {program=beta}
+Say 'b'
+```
+::END
+
+::Resource ProgramNone
+
+```rexx
+Say 'x'
+```
+::END
+
+::Resource ProgramMultiline
+```rexx {program=demo .numberLines}
+loop m = 0 to 3
+    loop n = 0 to 6
+        say ack(m, n)
+    end
+end
+```
+
+```rexx {program=demo .numberLines}
+::routine ackermann
+  use strict arg m, n
+```
+::END
+
+::Resource ProgramNumbering
+```rexx {program=demo .numberLines}
+/* Ackermann */
+Say "start"
+a = 1
+b = 2
+x = a + ,
+```
+
+```rexx {program=demo}
+    b
+Say x
+/* multi
+   line */
+Say "end"
+```
+::END
+
+--------------------------------------------------------------------------------
+-- A (v176): fixtures for the multi-word modifier grammar.
+--------------------------------------------------------------------------------
+
+::Resource ProseExtPkgFunc
+The `MyRoutine`{.rexx external package function} call, three words.
+::END
+
+::Resource ProseBifFuncStyled
+A styled `Length`{.rexx builtin function style=light} built-in.
+::END
+
+::Resource ProseExtPkgShortcut
+The `Thing`{.rexx external package} subroutine, two-word shortcut.
+::END
+
+::Resource ProseBlankConcat
+The ` `{.rexx blank concatenation} operator, glyph is a space.
+::END
+
+::Resource ProseUnknownModifier
+A `Foo`{.rexx notavocabword} span with an unknown first word.
+::END

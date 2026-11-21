@@ -1,0 +1,193 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* LoadProgramSource.testGroup - Tests for the 1A'X end-of-source convention  */
+/* =========================================================================  */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20260519    0.5  First version                                             */
+/* 20260520         Use unique tmp-file names per test                        */
+/* 20260925         Tmp files in the system temp dir, deleted in tearDown     */
+/* 20261119         The parser's errors are the condition USER                */
+/*                  REXX.PARSER.ERROR (THROW, RFE #31), with a                */
+/*                  Rexx.Parser.Error as ADDITIONAL, not SYNTAX 98.900        */
+/*                                                                            */
+/* These tests verify that LoadProgramSource() treats "1A"X (Ctrl-Z / SUB)    */
+/* as a logical end-of-file marker, mimicking the behaviour of the ooRexx    */
+/* and Regina interpreters. Anything from the first "1A"X to the end of the  */
+/* file is silently discarded; the byte itself is not included in the        */
+/* returned array.                                                            */
+/*                                                                            */
+/* Note on Windows: when several tests in the same testGroup share the same  */
+/* TemporaryTestFile name, the uninit handler of an outgoing object may run  */
+/* after the create() of the incoming one, deleting the freshly-written     */
+/* file. To avoid that, each test uses a unique suffix.                      */
+/*                                                                            */
+/* The files used to be written next to this testGroup, in tests/suites/.    */
+/* When the working copy lives in a synced folder (Dropbox), the deletion    */
+/* in uninit does not always take, and lps-test-*.rex files were left in    */
+/* the tree -- and got into the release zip. They are now written to the    */
+/* system's temporary directory, and tearDown deletes them explicitly       */
+/* instead of waiting for the garbage collector to run uninit. If a        */
+/* deletion ever fails again, what is left behind is a file in the temp     */
+/* folder, never a file in the repository.                                   */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.LoadProgramSource.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "ParserTestCase.cls"
+::Requires "BaseClassesAndRoutines.cls"
+
+::Class LoadProgramSource.testGroup Subclass ParserTestCase Public
+
+/******************************************************************************/
+/* Helper: write content to a TemporaryTestFile with a unique name, in the    */
+/*   system's temporary directory (host .nil). The caller must Expose the     */
+/*   returned object as "tmp", so that tearDown can delete the file.          */
+/******************************************************************************/
+
+::Method writeFile
+  Use Strict Arg suffix, content
+  tmp = .TemporaryTestFile~new(.nil, "rexx-parser-lps-test-"||suffix||".rex")
+  tmp~create(content)
+  Return tmp
+
+::Method tearDown
+  Expose tmp
+  If Var("tmp"), tmp~isA(.File) Then Do
+    tmp~setWritable
+    discard = tmp~delete
+  End
+
+/******************************************************************************/
+/* Unit tests for LoadProgramSource itself                                    */
+/******************************************************************************/
+
+-- No 1A'X: file is returned verbatim.
+::Method test_no_sentinel
+  Expose tmp
+  tmp = self~writeFile("nosent", "Say 1"||"0a"x||"Say 2"||"0a"x)
+  array = LoadProgramSource(tmp~fullName)
+  self~assertEquals(2, array~items, "Two lines expected")
+  self~assertEquals("Say 1", array[1])
+  self~assertEquals("Say 2", array[2])
+
+-- 1A'X at the very beginning: source is empty.
+::Method test_sentinel_at_start
+  Expose tmp
+  tmp = self~writeFile("start", "1a"x || "Say 1"||"0a"x||"Say 2"||"0a"x)
+  array = LoadProgramSource(tmp~fullName)
+  self~assertEquals(0, array~items, "Source should be empty")
+
+-- 1A'X after a complete line: only that line survives.
+::Method test_sentinel_after_line
+  Expose tmp
+  tmp = self~writeFile("after", "Say 1"||"0a"x||"1a"x||"Say 2"||"0a"x)
+  array = LoadProgramSource(tmp~fullName)
+  self~assertEquals(1, array~items, "Only the first line should survive")
+  self~assertEquals("Say 1", array[1])
+
+-- 1A'X mid-line: the partial line before the sentinel is preserved.
+::Method test_sentinel_mid_line
+  Expose tmp
+  tmp = self~writeFile("mid", "Say 1"||"0a"x||"Say 2"||"1a"x||" garbage"||"0a"x)
+  array = LoadProgramSource(tmp~fullName)
+  self~assertEquals(2, array~items, "Two lines expected")
+  self~assertEquals("Say 1", array[1])
+  self~assertEquals("Say 2", array[2])
+
+-- Multiple 1A'X: only the first one matters.
+::Method test_multiple_sentinels
+  Expose tmp
+  tmp = self~writeFile("multi", "Say 1"||"0a"x||"1a"x||"X"||"1a"x||"Y"||"0a"x)
+  array = LoadProgramSource(tmp~fullName)
+  self~assertEquals(1, array~items, "Only the first line should survive")
+  self~assertEquals("Say 1", array[1])
+
+/******************************************************************************/
+/* Integration tests: parser must accept files where invalid syntax follows   */
+/* a 1A'X sentinel.                                                           */
+/******************************************************************************/
+
+-- Valid Rexx + 1A'X + invalid bytes: parser accepts the file.
+::Method test_parser_ignores_after_sentinel
+  Expose tmp
+  -- Without the sentinel, "14"X would trigger Error 13.
+  tmp = self~writeFile("parseok", "Say 1"||"0a"x||"1a"x||"14"x||"more"||"0a"x)
+  Do
+   .Rexx.Parser~new(tmp~fullName)~package
+    self~assertTrue(.True, "Parser accepted file with garbage after 1A'X")
+    Return
+  Catch co = Syntax
+    self~assertTrue(.False, "Parser raised unexpected SYNTAX" co~code":" co~message)
+  End
+
+-- Sanity check: without the sentinel, the same garbage does trigger Error 13.
+::Method test_parser_rejects_without_sentinel
+  Expose tmp
+  tmp = self~writeFile("parsefail", "Say 1"||"0a"x||"14"x||"more"||"0a"x)
+  Do
+   .Rexx.Parser~new(tmp~fullName)~package
+    self~assertTrue(.False, "Parser should have raised SYNTAX 13 (no sentinel)")
+    Return
+  Catch co = User Rexx.Parser.Error
+    -- The parser's error: its code is in the Rexx.Parser.Error
+    actualCode = co~additional~code
+    Parse Var actualCode major"."minor
+    self~assertEquals("13", major~strip, "Expected SYNTAX 13, got" actualCode)
+  Catch co = Syntax
+    self~assertEquals("13", "", "Expected SYNTAX 13, got" co~code)
+  End

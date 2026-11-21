@@ -1,0 +1,231 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* UnicodeNames.testGroup - Unicode names, aliases and labels in U strings    */
+/* ======================================================================     */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20261121    0.7  First version: Unicode 18.0.0 (DerivedName.txt and        */
+/*                  NameAliases.txt), and the three fixes of that day         */
+/* 20261121         test_label_surrogate: a surrogate is refused              */
+/* 20261121         Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.UnicodeNames.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "parser.cls"
+::Requires "parser/UnicodeSupport.cls"
+
+::Class UnicodeNames.testGroup Subclass ooTestCase Public
+
+-- The code of a "(name)" U string, or "" when the name is not valid
+::Method code Private
+  Use Strict Arg name
+  r = Well.Formed.UString( "("name")" )
+  If r[1] \== "" Then Return ""
+  Return C2X( r[2] )
+
+::Method found Private
+  Use Strict Arg name, utf8
+  self~assertEquals( utf8, self~code(name), name )
+
+::Method notFound Private
+  Use Strict Arg name
+  self~assertEquals( "", self~code(name), name "is not valid" )
+
+-- Parse a program with Unicode on: the error code, or "" when it parses
+::Method parse Private
+  Use Strict Arg source
+  options = .Array~of( ("UNICODE", 1) )
+  Do
+    .Rexx.Parser~new( "t", .Array~of(source), options )~package
+  Catch co = User Rexx.Parser.Error
+    Return co~additional~code
+  End
+  Return ""
+
+--------------------------------------------------------------------------------
+-- Names and aliases                                                          --
+--------------------------------------------------------------------------------
+
+::Method test_name
+  self~found( "LATIN SMALL LETTER A", "61" )
+
+::Method test_name_loose_matching
+  -- Case, blanks, "_" and medial hyphens are ignored (UAX44-LM2)
+  self~found( "zero_width_space", "E2808B" )
+  self~found( "Zero-Width-Space", "E2808B" )
+
+::Method test_name_non_medial_hyphen
+  self~found( "TIBETAN LETTER -A", "E0BDA0" )
+  self~found( "TIBETAN LETTER A",  "E0BDA8" )
+
+::Method test_name_hangul_jungseong_o_e
+  -- U+1180 keeps its hyphen, so it is not U+116C
+  self~found( "HANGUL JUNGSEONG O-E", "E18680" )
+  self~found( "HANGUL JUNGSEONG OE",  "E185AC" )
+
+::Method test_name_alias
+  self~found( "NULL", "00" )
+  self~found( "BOM",  "EFBBBF" )
+
+::Method test_name_unicode_17
+  self~found( "SAUDI RIYAL SIGN", "E28381" )
+
+::Method test_name_unicode_18
+  self~found( "RUFIYAA SIGN", "E28382" )
+
+::Method test_name_unknown
+  self~notFound( "NO SUCH CHARACTER" )
+
+--------------------------------------------------------------------------------
+-- Hangul syllables (they were never found before 20261121)                   --
+--------------------------------------------------------------------------------
+
+::Method test_hangul_syllable
+  self~found( "HANGUL SYLLABLE GA",  "EAB080" )
+  self~found( "HANGUL SYLLABLE HIH", "ED9EA3" )
+
+--------------------------------------------------------------------------------
+-- Algorithmic names                                                          --
+--------------------------------------------------------------------------------
+
+::Method test_cjk_unified
+  self~found( "CJK UNIFIED IDEOGRAPH-4E00",  "E4B880" )
+  self~found( "cjk unified ideograph-4e00",  "E4B880" )
+
+::Method test_cjk_unified_leading_zero
+  self~notFound( "CJK UNIFIED IDEOGRAPH-04E00" )
+
+::Method test_cjk_extension_c_grown
+  -- 2B73A..2B73F were added after 15.0
+  self~found( "CJK UNIFIED IDEOGRAPH-2B73A", "F0AB9CBA" )
+
+::Method test_cjk_extension_j
+  self~found(    "CJK UNIFIED IDEOGRAPH-33479", "F0B391B9" )
+  self~notFound( "CJK UNIFIED IDEOGRAPH-3347A" )
+
+::Method test_cjk_compatibility
+  self~found(    "CJK COMPATIBILITY IDEOGRAPH-F900", "EFA480" )
+  -- FA6E and FA6F are not assigned (they were accepted before 20261121)
+  self~notFound( "CJK COMPATIBILITY IDEOGRAPH-FA6E" )
+
+::Method test_tangut_grown
+  self~found( "TANGUT IDEOGRAPH-187F8", "F0989FB8" )
+
+::Method test_tangut_component
+  self~found( "TANGUT COMPONENT-001", "F098A080" )
+
+::Method test_khitan
+  self~found( "KHITAN SMALL SCRIPT CHARACTER-18CFF", "F098B3BF" )
+
+::Method test_jurchen
+  self~found(    "JURCHEN CHARACTER-19191", "F0998691" )
+  self~notFound( "JURCHEN CHARACTER-19192" )
+
+::Method test_small_seal
+  self~found( "SMALL SEAL CHARACTER-3D000", "F0BD8080" )
+
+::Method test_egyptian_hieroglyph
+  self~found( "EGYPTIAN HIEROGLYPH-13460", "F09391A0" )
+
+--------------------------------------------------------------------------------
+-- Labels                                                                     --
+--------------------------------------------------------------------------------
+
+::Method test_label_control
+  self~found(    "<control-0007>", "07" )
+  self~notFound( "<control-0041>" )
+
+::Method test_label_reserved
+  -- Reserved in planes 0 and 1 (they were refused before 20261121)
+  self~found(    "<reserved-0378>",  "CDB8" )
+  self~found(    "<reserved-E0000>", "F3A08080" )
+  self~notFound( "<reserved-0041>" )
+  -- Assigned since 15.0
+  self~notFound( "<reserved-2B73A>" )
+  self~notFound( "<reserved-3D000>" )
+
+::Method test_label_private_use
+  self~found(    "<private-use-E000>", "EE8080" )
+  -- FFFFE is a noncharacter
+  self~notFound( "<private-use-FFFFE>" )
+
+::Method test_label_surrogate
+  -- A surrogate has a label, but it cannot be encoded in UTF-8: refused,
+  -- as the code D800 is (it gave the bytes ED A0 80 before 20261121)
+  self~notFound( "<surrogate-D800>" )
+  self~notFound( "<surrogate-DFFF>" )
+  r = Well.Formed.UString( "(<surrogate-D800>)" )
+  self~assertTrue( r[1]~pos("surrogate") > 0, "the message says why" )
+  r = Well.Formed.UString( "D800" )
+  self~assertTrue( r[1] \== "", "the code D800 is refused too" )
+
+::Method test_label_noncharacter
+  self~found(    "<noncharacter-FFFE>",   "EFBFBE" )
+  self~found(    "<noncharacter-10FFFF>", "F48FBFBF" )
+
+::Method test_label_beyond_unicode
+  self~notFound( "<reserved-110000>" )
+
+--------------------------------------------------------------------------------
+-- In the parser                                                              --
+--------------------------------------------------------------------------------
+
+::Method test_parser_u_string
+  self~assertEquals( "", self~parse( 'Say "(SMALL SEAL CHARACTER-3D000)"U' ) )
+
+::Method test_parser_u_string_bad_name
+  self~assertEquals( "22.900", self~parse( 'Say "(NO SUCH CHARACTER)"U' ) )
