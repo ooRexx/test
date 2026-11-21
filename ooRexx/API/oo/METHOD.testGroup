@@ -3981,7 +3981,14 @@ throw_callOn:
     tester~TestThrow("SYNTAX", "abc")
     self~fail("no error for SYNTAX abc")
   catch c = syntax
-    self~assertSame(33.904, c~code)
+    self~assertSame(33.905, c~code)
+  end
+  do
+    tester~TestThrow("SYNTAX", "93.9")
+    self~fail("no error for SYNTAX 93.9")
+  catch c = syntax
+    self~assertSame(98.940, c~code)
+    self~assertTrue(c~message~pos('found "93.9".') > 0, c~message)
   end
 
 -- ThrowCondition() (5.0), for comparison: despite its name it does what
