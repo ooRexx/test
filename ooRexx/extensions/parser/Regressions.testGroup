@@ -329,6 +329,8 @@ Else
   body = package~prolog~body
   self~assertEquals(0, body[1]~terminating, "SAY is not terminating")
   self~assertEquals(1, body[2]~terminating, "EXIT is terminating")
+  self~assertTrue(body[3]~isA(.Implicit.Exit.Instruction), "the implicit EXIT")
+  self~assertEquals(1, body[3]~terminating, "the implicit EXIT is terminating")
   directives = package~directives
   self~assertEquals(0, directives[1]~isConstant, "a ::METHOD is not a constant")
   self~assertNull(directives[1]~body[1]~namedArguments, "no NAMEDARGUMENTS")
