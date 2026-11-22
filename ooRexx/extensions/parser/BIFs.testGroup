@@ -65,6 +65,10 @@
 /*                  runs the cases, and "Call RxQueue 'S', b" left it set to  */
 /*                  "B" for the test groups that run later in the process     */
 /*                  (rxQueue.testGroup failed 8 tests)                        */
+/* 20261122         RANDOM with a seed: parserOnly (the interpreter fixed     */
+/*                  the sequence of RANDOM for the rest of the process);      */
+/*                  RXQUEUE 'C' deletes the queue it creates, and tearDown    */
+/*                  deletes the queue B that 'O', b leaves in rxapi           */
 /*                                                                            */
 /******************************************************************************/
 
@@ -84,16 +88,20 @@ Else
 /******************************************************************************/
 /* setUp and tearDown: .Package~new runs the cases, and some of them change   */
 /* the session queue (RXQUEUE 'S'). Give it back after each test: the test    */
-/* groups that run later in the same process use it.                          */
+/* groups that run later in the same process use it. RXQUEUE 'O', b leaves    */
+/* the queue B in the rxapi server, which outlives the process: it goes too,  */
+/* if it was not there before.                                                */
 /******************************************************************************/
 
 ::Method setUp
-  Expose sessionQueue
+  Expose sessionQueue hadQueueB
   sessionQueue = RxQueue("Get")
+  hadQueueB    = RxQueue("Exists", "B")
 
 ::Method tearDown
-  Expose sessionQueue
+  Expose sessionQueue hadQueueB
   Call RxQueue "Set", sessionQueue
+  If \hadQueueB, RxQueue("Exists", "B") Then Call RxQueue "Delete", "B"
 
 /******************************************************************************/
 /* Functions with no arguments                                                */
@@ -725,8 +733,10 @@ Else
   self~parserError(40.012, "Call Random -100, '*'        ")
   self~parserError(40.012, "Call Random -100, 100, '*'   ")
   self~parserError(40.013, "Call Random -100, 100, -1    ")
-  self~parserOK(           "Call Random -100, 100,  0    ")
-  self~parserOK(           "Call Random -1, 1 ,999999999 ")
+  -- With a seed, the interpreter would fix the sequence of RANDOM for the
+  -- rest of the process: the parser alone
+  self~parserOnly(         "Call Random -100, 100,  0    ")
+  self~parserOnly(         "Call Random -1, 1 ,999999999 ")
 
 /******************************************************************************/
 /* REVERSE                                                                    */
@@ -787,7 +797,8 @@ Else
   self~parserError(40.004, "Call RxQueue a, b, c         ")
   self~parserError(40.005, "Call RxQueue  , b            ")
   self~parserError(40.904, "Call RxQueue '*'             ")
-  self~parserOK(           "Call RxQueue 'C'             ")
+  -- The queue that 'C' creates (its name is RESULT) does not stay in rxapi
+  self~parserOK(           "Call RxQueue 'C'; Call RxQueue 'D', result")
   self~parserOK(           "Call RxQueue 'D', b          ")
   self~parserOK(           "Call RxQueue 'E', b          ")
   self~parserOK(           "Call RxQueue 'G'             ")

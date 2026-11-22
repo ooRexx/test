@@ -59,6 +59,11 @@
 /*                  highlighter (RFE #878: it goes to docs/trunk)             */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20261122         Tests for the fixes of 20261122: a style patch with a     */
+/*                  background alone, with a name that is a set (BUILTIN),    */
+/*                  and its colours; a style that is not found, and a style   */
+/*                  name with a dot; the ANSI width, with and without         */
+/*                  numbers; DOCBOOK whitespace with another class prefix     */
 /*                                                                            */
 /******************************************************************************/
 
@@ -1352,3 +1357,116 @@ Else
 ::Method test_stylepatch_error_trailing_no
   self~expectSyntax(93.900)
   .StylePatch~of("Element keyword no")
+
+/******************************************************************************/
+/* Style patches, 20261122: a background alone, a name that is a set of       */
+/* names, and the colours as CSS writes them                                  */
+/******************************************************************************/
+
+::Method test_stylepatch_background_only
+  options. = self~htmlOptions
+  out = self~highlight(.Array~of("x = 1"), options., -
+    .StylePatch~of("Element simple_variable :#cc0"))
+  self~assertTrue(out~pos(".rx-var {background-color:#cccc00; }") > 0, -
+    "':#cc0' patches only the background")
+  self~assertTrue(out~pos(".rx-var {color:") == 0, -
+    "':#cc0' does not patch the foreground")
+
+::Method test_stylepatch_name_set
+  options. = self~htmlOptions
+  out = self~highlight(.Array~of('x = Length("a"); Call Date'), options., -
+    .StylePatch~of("Name builtin red"))
+  self~assertTrue(out~pos(".rx-bif-func {color:#ff0000; }") > 0, -
+    "'Name builtin' patches the built-in functions")
+  self~assertTrue(out~pos(".rx-bif-proc {color:#ff0000; }") > 0, -
+    "'Name builtin' patches the built-in subroutines")
+
+::Method test_stylepatch_colour_format
+  options. = self~htmlOptions
+  out = self~highlight(.Array~of("x = 1"), options., -
+    .StylePatch~of("Element simple_variable #000"))
+  self~assertTrue(out~pos(".rx-var {color:#000000; }") > 0, -
+    "'#000' is #000000")
+  out = self~highlight(.Array~of("x = 1"), options., -
+    .StylePatch~of("Element simple_variable red:#00000080"))
+  self~assertTrue(out~pos("color:#ff0000; background-color:#00000080;") > 0, -
+    "an opaque named colour has no alpha; a transparent one keeps it")
+
+/******************************************************************************/
+/* Styles, 20261122: a name with a dot is a name, and a style that is not     */
+/* found is SYNTAX 98.900, which says where it was looked for                 */
+/******************************************************************************/
+
+::Method test_style_not_found
+  options. = self~ansiOptions
+  options.style = "no-such-style"
+  Do
+    out = self~highlight(.Array~of("x = 1"), options.)
+    self~assertTrue(.False, "No error for a style that does not exist")
+  Catch co = Syntax
+    self~assertEquals("98.900", co~code, "A missing style is SYNTAX 98.900")
+    self~assertTrue(co~additional[1]~pos("rexx-no-such-style.css in") > 0, -
+      "The error says where the style was looked for")
+  End
+
+::Method test_style_name_with_a_dot
+  options. = self~ansiOptions
+  options.style = "my.style"
+  Do
+    out = self~highlight(.Array~of("x = 1"), options.)
+    self~assertTrue(.False, "No error for a style that does not exist")
+  Catch co = Syntax
+    self~assertTrue(co~additional[1]~pos("rexx-my.style.css") > 0, -
+      "'my.style' is a name, looked for as rexx-my.style.css")
+  End
+
+/******************************************************************************/
+/* ANSI, 20261122: width is the width of the whole visible line               */
+/******************************************************************************/
+
+::Method visibleWidths Private
+  Use Strict Arg out
+  esc    = "1B"x
+  widths = .Array~new
+  Do line Over out~makeArray("0A"x)
+    plain = ""
+    Do While line~contains(esc)
+      Parse Var line before (esc) "m" line
+      plain ||= before
+    End
+    plain ||= line
+    t    = plain~translate( Copies("00"x, 64), XRange("80"x, "BF"x) )
+    cont = CountStr("00"x, t) - CountStr("00"x, plain)
+    If plain \== "" Then widths~append( Length(plain) - cont )
+  End
+  Return widths
+
+::Method test_ansi_width_without_numbers
+  options. = self~ansiOptions
+  options.width = 12
+  out = self~highlight(.Array~of("n = 1", 'say "' || "C3B1"x || '"'), options.)
+  Do w Over self~visibleWidths(out)
+    self~assertEquals(12, w, "ANSI width=12, without numbers")
+  End
+
+::Method test_ansi_width_with_numbers
+  options. = self~ansiOptions
+  options.width       = 16
+  options.numberLines = .True
+  out = self~highlight(.Array~of("n = 1", "x = 22"), options.)
+  Do w Over self~visibleWidths(out)
+    self~assertEquals(16, w, "ANSI width=16, with numbers")
+  End
+
+/******************************************************************************/
+/* DOCBOOK, 20261122: whitespace goes bare, whatever the class prefix         */
+/******************************************************************************/
+
+::Method test_docbook_whitespace_other_prefix
+  options. = self~docbookOptions
+  options.classprefix = "x-"
+  out = self~highlight(.Array~of("say  1"), options.)
+  self~assertTrue(out~pos('role="x-ws"') == 0, -
+    "DOCBOOK: no phrase for whitespace with classprefix x-")
+  self~assertTrue(out~pos('</phrase>  <phrase') > 0, -
+    "DOCBOOK: the blanks go as they are")
