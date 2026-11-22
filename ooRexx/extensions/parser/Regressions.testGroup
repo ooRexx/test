@@ -55,6 +55,9 @@
 /* 20261121         .Rexx.Parser~version: a release and a refresh (RFE #878)  */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20261122         Tree attributes that were never set and returned their    */
+/*                  own names: terminating, isConstant, fromLine, toLine,     */
+/*                  namedArguments                                            */
 /*                                                                            */
 /******************************************************************************/
 
@@ -310,3 +313,26 @@ Else
     self~assertTrue(error~code == "20.917", "code is" error~code)
     self~assertTrue(error~line == 1, "line is ["error~line"]")
   End
+
+/******************************************************************************/
+/* Some attributes of the tree were never set, and returned their own names:  */
+/* Rexx.Instruction~terminating, Method.Directive~isConstant,                 */
+/* Resource.Directive~fromLine and ~toLine, and                               */
+/* Forward.Instruction~namedArguments. Fixed on 20261122.                     */
+/******************************************************************************/
+
+::Method test_tree_attributes_set
+  source = .Array~of("Say 1", "Exit", "::Method m", "  Forward Continue", -
+    "::Resource R", "line one", "line two", "::END", "::Resource E", "::END")
+  options = .Array~of( .Array~of("METHOD", 1) )
+  package = .Rexx.Parser~new("p", source, options)~package
+  body = package~prolog~body
+  self~assertEquals(0, body[1]~terminating, "SAY is not terminating")
+  self~assertEquals(1, body[2]~terminating, "EXIT is terminating")
+  directives = package~directives
+  self~assertEquals(0, directives[1]~isConstant, "a ::METHOD is not a constant")
+  self~assertNull(directives[1]~body[1]~namedArguments, "no NAMEDARGUMENTS")
+  self~assertEquals(6, directives[2]~fromLine, "R starts on line 6")
+  self~assertEquals(7, directives[2]~toLine,   "R ends on line 7")
+  self~assertEquals(10, directives[3]~fromLine, "E would start on line 10")
+  self~assertEquals(9,  directives[3]~toLine,   "E is empty")
