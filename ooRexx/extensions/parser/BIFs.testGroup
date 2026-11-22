@@ -61,6 +61,10 @@
 /*                  longer a NUL                                              */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20261122         setUp and tearDown keep the session queue: .Package~new   */
+/*                  runs the cases, and "Call RxQueue 'S', b" left it set to  */
+/*                  "B" for the test groups that run later in the process     */
+/*                  (rxQueue.testGroup failed 8 tests)                        */
 /*                                                                            */
 /******************************************************************************/
 
@@ -76,6 +80,20 @@ Else
 ::Requires "ParserTestCase.cls"
 
 ::Class BIFs.testGroup Subclass ParserTestCase Public
+
+/******************************************************************************/
+/* setUp and tearDown: .Package~new runs the cases, and some of them change   */
+/* the session queue (RXQUEUE 'S'). Give it back after each test: the test    */
+/* groups that run later in the same process use it.                          */
+/******************************************************************************/
+
+::Method setUp
+  Expose sessionQueue
+  sessionQueue = RxQueue("Get")
+
+::Method tearDown
+  Expose sessionQueue
+  Call RxQueue "Set", sessionQueue
 
 /******************************************************************************/
 /* Functions with no arguments                                                */

@@ -87,6 +87,15 @@ TRACEOUTPUT
 
 -- below five invalid destination tests leave the Monitors in disarray
 -- that makes other tests fail, so we run them last (_zzz_)
+-- tearDown restores them: the test groups that run after this one in the
+-- same process use them too (LINES of the Rexx Parser's BIFs.testGroup
+-- failed with 97.1 on .input)
+::method tearDown
+  do monitor over "debuginput", "error", "input", "output", "traceoutput"
+    m = value("."monitor)
+    if m~current~isA(.String) then m~destination -- back to the previous one
+  end
+
 ::method test_zzz_output_invalid
   self~expectSyntax(97.1) -- Object .. does not understand message "SAY"
   .output~destination("") -- has no SAY method
