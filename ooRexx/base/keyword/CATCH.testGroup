@@ -694,6 +694,7 @@ interpreting2:
 
 ::method test_options_failure_syntax
   src = .array~of( -
+    "trace off", -  -- else TRACE NORMAL writes the failing command to the console
     "do", -
     "  address nonexistent.environment 'x'", -
     "catch failure", -
@@ -723,6 +724,7 @@ interpreting2:
 -- (the return code for an unknown environment is not the same everywhere)
 ::method test_options_error_syntax_failure
   src = .array~of( -
+    "trace off", -  -- else TRACE NORMAL writes the failing command to the console
     "do", -
     "  address nonexistent.environment 'x'", -
     "catch error", -
