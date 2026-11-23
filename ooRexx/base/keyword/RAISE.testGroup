@@ -489,12 +489,13 @@ syntax:
       self~assertSame("Incorrect expression result following SYNTAX keyword of RAISE instruction.", c~message, code)
     end
   end
-  -- an RC with no string value; in a routine of its own, without this
-  -- package's ::OPTIONS (NOSTRING SYNTAX would stop it first)
+  -- an RC whose STRING answers no string value: its default name is used
+  -- (bug #1743), which is not a valid code; in a routine of its own,
+  -- without this package's ::OPTIONS (NOSTRING SYNTAX would stop it first)
   r = .routine~new("nilString", "do; raise syntax (arg(1)); catch c = syntax; return c; end")
   c = r~call(.RaiseNilString~new)
-  self~assertSame(41.901, c~code)
-  self~assertSame('Value of RAISE instruction SYNTAX expression must be numeric; found "a RAISENILSTRING".', c~message)
+  self~assertSame(33.904, c~code)
+  self~assertSame("Incorrect expression result following SYNTAX keyword of RAISE instruction.", c~message)
 
 
 ::method "test_RAISE_USER"
