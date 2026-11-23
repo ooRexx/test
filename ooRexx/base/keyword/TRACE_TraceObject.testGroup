@@ -224,7 +224,13 @@ else
   code=.routine~new("testRoutine",.resources~code4myTestTO)
   clz =code~call        -- invoke, returns class object
   t=clz~new~~test       -- now have the traceObjects created
-  call syssleep 0.1     -- let the threads end (they create trace lines)
+  -- let the threads of the REPLYs end (they create trace lines): wait for
+  -- all 23 trace objects (the 14 entries and exits of traceLines and the 9
+  -- srcLines below), at most 10 seconds; a fixed wait of 0.1 seconds was not
+  -- enough on a loaded machine
+  do 1000 while arr~items < 23
+     call syssleep 0.01
+  end
   .traceObject~collector=.nil -- stop collecting
 
    -- get the source lines in trace line format; as the routine got
