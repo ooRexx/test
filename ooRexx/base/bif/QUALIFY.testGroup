@@ -269,4 +269,28 @@ return testResult
   end
 
 
+-- Unix-only: with HOME unset "~" ran strlen(NULL) and crashed; now it is not
+-- resolved, as "~" followed by an unknown user name is not
+::method test_qualify_tilde_home_unset
+  if .RexxInfo~platform~caselessAbbrev("WINDOWS") then return
+  user = "nosuchuser" || random(100000, 999999)
+  program = .TemporaryTestFile~new(self, self~getName".tmp.rex")
+  program~create(.array~of( -
+    "say qualify('~') == qualify('~"user"')", -
+    "say qualify('~/x') == qualify('~"user"/x')", -
+    "say directory('~') == directory('~"user"')", -
+    "say stream('~/x', 'c', 'query exists') == stream('~"user"/x', 'c', 'query exists')", -
+    "say 'done'"))
+  home = value("HOME", .nil, "environment") -- unset HOME for the child
+  address "" "rexx" program~quotedName with output stem out.
+  childRC = rc
+  call value "HOME", home, "environment"
+  self~assertSame(0, childRC, "rexx with '~' and HOME unset ended with rc" childRC)
+  self~assertSame(5, out.0)
+  do i = 1 to 4
+    self~assertSame(1, out.i, "line" i "of the child")
+  end
+  self~assertSame("done", out.5)
+
+
 ::options novalue error

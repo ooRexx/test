@@ -1425,6 +1425,20 @@ address "" self~inputToOutput with input using (instream) output using(outstream
 
   call directory original
 
+-- Unix-only: "cd ~" with HOME unset ran strlen(NULL) and crashed; now it is
+-- handed to the shell, as "cd ~/x" and "cd" already were
+::method test_command_cd_tilde_home_unset
+  if self~isWindows then return
+  program = .TemporaryTestFile~new(self, self~getName".tmp.rex")
+  program~create(.array~of("'cd ~'", "say 'done'"))
+  home = value("HOME", .nil, "environment") -- unset HOME for the child
+  address "" "rexx" program~quotedName "2>/dev/null" with output stem out.
+  childRC = rc
+  call value "HOME", home, "environment"
+  self~assertSame(0, childRC, "rexx with 'cd ~' and HOME unset ended with rc" childRC)
+  self~assertSame(1, out.0)
+  self~assertSame("done", out.1)
+
 -- the I/O configuration set by ADDRESS ... WITH in an internal routine
 -- (directly or through INTERPRET) is the routine's: it does not change its
 -- caller's, even when the caller has a configuration of its own
