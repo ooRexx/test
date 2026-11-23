@@ -58,6 +58,8 @@
 /* 20261122         Tree attributes that were never set and returned their    */
 /*                  own names: terminating, isConstant, fromLine, toLine,     */
 /*                  namedArguments                                            */
+/* 20261123         With EXPERIMENTAL, "[" does not start a table constructor: */
+/*                  they are gone                                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -338,3 +340,22 @@ Else
   self~assertEquals(7, directives[2]~toLine,   "R ends on line 7")
   self~assertEquals(10, directives[3]~fromLine, "E would start on line 10")
   self~assertEquals(9,  directives[3]~toLine,   "E is empty")
+
+/******************************************************************************/
+/* With EXPERIMENTAL, "[" started a table constructor ("[1, 2]", "[a = 1]"),  */
+/* an experiment that was not followed. It was removed on 20261123: "[" is    */
+/* what it is without EXPERIMENTAL.                                           */
+/******************************************************************************/
+
+::Method test_no_table_constructors
+  options = .Array~of( .Array~of("EXPERIMENTAL", 1) )
+  Do source Over .Array~of("x = [1, 2]", "x = [a = 1]", "Say [")
+    Do
+      .Rexx.Parser~new("p", source, options)~package
+      self~assertTrue(.False, source "- expected 35.1")
+    Catch co = User Rexx.Parser.Error
+      self~assertEquals("35.1", co~additional~code, source)
+    End
+  End
+  -- An indexed term is still one
+  .Rexx.Parser~new("p", "x = a[1]", options)~package
