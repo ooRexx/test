@@ -69,6 +69,9 @@
 /*                  the sequence of RANDOM for the rest of the process);      */
 /*                  RXQUEUE 'C' deletes the queue it creates, and tearDown    */
 /*                  deletes the queue B that 'O', b leaves in rxapi           */
+/* 20261123         RANDOM with a seed: parserOK again. The seed is the       */
+/*                  activation's (RexxActivation::getRandomSeed): it does not */
+/*                  fix RANDOM for the rest of the process                    */
 /*                                                                            */
 /******************************************************************************/
 
@@ -733,10 +736,8 @@ Else
   self~parserError(40.012, "Call Random -100, '*'        ")
   self~parserError(40.012, "Call Random -100, 100, '*'   ")
   self~parserError(40.013, "Call Random -100, 100, -1    ")
-  -- With a seed, the interpreter would fix the sequence of RANDOM for the
-  -- rest of the process: the parser alone
-  self~parserOnly(         "Call Random -100, 100,  0    ")
-  self~parserOnly(         "Call Random -1, 1 ,999999999 ")
+  self~parserOK(           "Call Random -100, 100,  0    ")
+  self~parserOK(           "Call Random -1, 1 ,999999999 ")
 
 /******************************************************************************/
 /* REVERSE                                                                    */
