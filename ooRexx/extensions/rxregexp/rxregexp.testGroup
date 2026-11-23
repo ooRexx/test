@@ -369,6 +369,32 @@ return testResult
   self~assertTrue(self~verifyMatchResult(r, p, 3, 6))
 
 
+-- ranges are of byte values, 00 to FF: a range that ended at 7F never ended
+-- (the parse hung), and one with an end above 7F was the wrong range; a range
+-- written backwards left out its end character ("[c-a]" was "[bc]")
+::method test_range_class_byte_values
+  ranges = .array~of( -
+    .array~of("c", "a"), -
+    .array~of("z", "a"), -
+    .array~of("ff"x, "80"x), -
+    .array~of("a", "7f"x), -
+    .array~of("7f"x, "81"x), -
+    .array~of("81"x, "7f"x), -
+    .array~of("80"x, "ff"x), -
+    .array~of("a", "ff"x), -
+    .array~of("01"x, "90"x))
+  do r over ranges
+    pattern = "[" || r[1] || "-" || r[2] || "]"
+    from = min(r[1]~c2d, r[2]~c2d)
+    to = max(r[1]~c2d, r[2]~c2d)
+    p = .RegularExpression~new
+    self~assertEquals(0, p~parse(pattern), "parse of" pattern~c2x)
+    self~checkIncludedCharacters(p, xrange(d2c(from), d2c(to)), pattern~c2x)
+    p = .RegularExpression~new
+    self~assertEquals(0, p~parse("[^" || r[1] || "-" || r[2] || "]"), "parse of [^" r[1]~c2x"-"r[2]~c2x"]")
+    self~checkExcludedCharacters(p, xrange(d2c(from), d2c(to)), "[^" r[1]~c2x"-"r[2]~c2x"]")
+  end
+
 -- simple classes that use multiple ranges of
 ::method testMultipleRangeClass
   p = .RegularExpression~new
