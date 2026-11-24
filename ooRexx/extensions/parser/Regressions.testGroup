@@ -60,6 +60,7 @@
 /*                  namedArguments                                            */
 /* 20261123         With EXPERIMENTAL, "[" does not start a table constructor: */
 /*                  they are gone                                             */
+/* 20261124         Prefixed.Template~begin: the prefix, not its own name     */
 /*                                                                            */
 /******************************************************************************/
 
@@ -340,6 +341,27 @@ Else
   self~assertEquals(7, directives[2]~toLine,   "R ends on line 7")
   self~assertEquals(10, directives[3]~fromLine, "E would start on line 10")
   self~assertEquals(9,  directives[3]~toLine,   "E is empty")
+
+/******************************************************************************/
+/* Prefixed.Template~begin was never set (init did not expose it), and it     */
+/* returned its own name. It is the prefix ("+", "-", "=", "<", ">"); end is  */
+/* the first element after the template. Fixed on 20261124.                   */
+/******************************************************************************/
+
+::Method test_prefixed_template_begin
+  source = "Parse Var x a +3 b =(n) c -2 d"
+  package = .Rexx.Parser~new("p", .Array~of(source))~package
+  prefixed = .Array~new
+  Do item Over package~prolog~body[1]~templates[1]
+    If item~isA(.Prefixed.Template) Then prefixed~append(item)
+  End
+  self~assertEquals(3, prefixed~items, "three prefixed templates")
+  Do item Over prefixed
+    self~assertSame(item~prefix, item~begin, item~prefix~source "is the begin")
+  End
+  self~assertEquals("1 17", prefixed[1]~end~from, "+3 ends after the 3")
+  self~assertEquals("1 25", prefixed[2]~end~from, "=(n) ends after the "")""")
+  self~assertEquals("1 29", prefixed[3]~end~from, "-2 ends after the 2")
 
 /******************************************************************************/
 /* With EXPERIMENTAL, "[" started a table constructor ("[1, 2]", "[a = 1]"),  */
