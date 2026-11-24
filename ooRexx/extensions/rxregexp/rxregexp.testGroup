@@ -841,4 +841,19 @@ return testResult
   self~assertEquals(5, p~position)
 
 
+-- a repeated group that can match the empty string made POS (and MATCH)
+-- loop forever; fixed with bug #2184
+::method test_bug_1996
+  p = .RegularExpression~new("([:digit:]*[.,']*)+")
+  self~assertEquals(1, p~pos("1546"))
+  self~assertEquals(4, p~position)
+  self~assertEquals(1, p~pos("1,546.00"))
+  self~assertEquals(8, p~position)
+  self~assertTrue(p~match("1546"))
+  self~assertTrue(p~match("1'546,00"))
+  self~assertTrue(p~match(""))
+  self~assertFalse(p~match("12a"))
+  self~assertFalse(p~match("a12"))
+
+
 ::options novalue error
