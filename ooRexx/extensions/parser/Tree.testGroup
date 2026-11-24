@@ -1,0 +1,198 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+/******************************************************************************/
+/*                                                                            */
+/* Tree.testGroup - Navigating the tree: element~clause and parent            */
+/* ===============================================================            */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20261124    0.7  First version: element~clause, the parent of clauses,     */
+/*                  instructions, bodies and directives, and endOfSource      */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.Tree.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "ParserTestCase.cls"
+
+::Class Tree.testGroup Subclass ParserTestCase Public
+
+::Method package
+  Use Strict Arg source
+  Return .Rexx.Parser~new("tree", source)~package
+
+/******************************************************************************/
+/* element~clause: an EL.END_OF_CLAUSE belongs to the clause it ends; any     */
+/* other element, to the clause of the next EL.END_OF_CLAUSE.                 */
+/******************************************************************************/
+
+::Method test_element_clause
+  package = self~package( .Array~of("a = 1; Say a", "Exit") )
+  body = package~prolog~body
+  first = package~firstElement
+  self~assertNull(first~ownerClause, "the head of the chain ends no clause")
+  self~assertSame(body[1], first~clause, "the head belongs to the first clause")
+  e = first~next
+  Loop While e \== .Nil, \(e < .EL.END_OF_CLAUSE)
+    self~assertSame(body[1], e~clause, e~from "is in a = 1")
+    e = e~next
+  End
+  self~assertSame(body[1], e~ownerClause, "the semicolon ends a = 1")
+  self~assertSame(body[1], e~clause, "the semicolon is in a = 1")
+  self~assertSame(body[2], e~next~clause, "what follows is in Say a")
+  self~assertSame(body[2]~end, body[3]~begin, "Exit begins at the end of Say")
+
+/******************************************************************************/
+/* A ::RESOURCE: its clause spans the data and the ::END, so the end of its   */
+/* first line is inside it, and belongs to the directive.                     */
+/******************************************************************************/
+
+::Method test_element_clause_resource
+  package = self~package( .Array~of("::Resource R", "data", "::END") )
+  directive = package~directives[1]
+  self~assertTrue(directive~isA(.Resource.Directive), "a ::RESOURCE")
+  e = directive~begin~next
+  Loop While e \== directive~end
+    self~assertSame(directive, e~clause, e~from "is in the ::RESOURCE")
+    e = e~next
+  End
+
+/******************************************************************************/
+/* parent: the clauses and instructions of a block have the block instruction */
+/* as their parent; the instructions of a body, the body.                     */
+/******************************************************************************/
+
+::Method test_parent_blocks
+  source = .Array~of("Do i = 1 To 2", "  Say i", "End",                    -
+    "lab: If a Then Say 1", "Else Say 2",                                   -
+    "Select", "  When b Then Nop", "  Otherwise Say 3", "End",              -
+    "Do", "  Call x", "Catch Syntax", "  Say 4", "End")
+  body = self~package( source )~prolog~body
+  Do instruction Over body~instructions
+    self~assertSame(body, instruction~parent, instruction~class~id)
+  End
+  do = body[1]
+  self~assertSame(do, do~doClause~parent,        "DO: the DO clause")
+  self~assertSame(do, do~instructions[1]~parent, "DO: SAY")
+  self~assertSame(do, do~endClause~parent,       "DO: END")
+  if = body[2]
+  self~assertSame(if, if~ifClause~parent,        "IF: the IF clause")
+  self~assertSame(if, if~thenInstruction~parent, "IF: the THEN instruction")
+  self~assertSame(if, if~elseClause~parent,      "IF: ELSE")
+  self~assertSame(if, if~elseInstruction~parent, "IF: the ELSE instruction")
+  self~assertSame(body, if~labels[1]~parent,     "a label, in the body")
+  select = body[3]
+  self~assertSame(select, select~whenThenInstructions[1][1]~parent, "WHEN")
+  self~assertSame(select, select~whenThenInstructions[1][3]~parent, "NOP")
+  self~assertSame(select, select~otherwiseSequence[1]~parent, "OTHERWISE: SAY")
+  catch = body[4]
+  self~assertSame(catch, catch~catchSections[1][1]~parent,    "CATCH")
+  self~assertSame(catch, catch~catchSections[1][2][1]~parent, "CATCH: SAY")
+
+/******************************************************************************/
+/* The label of a block instruction is in the body, with the instruction, not */
+/* in the block: the DO adopts the labels of its DO clause, and the body      */
+/* takes them back when it adds the DO.                                       */
+/******************************************************************************/
+
+::Method test_parent_labels
+  source = .Array~of("lab: Do", "  Nop", "End")
+  body = self~package( source )~prolog~body
+  do = body[1]
+  self~assertSame(body, do~parent, "the DO")
+  self~assertSame(body, do~labels[1]~parent, "its label")
+  self~assertSame(do, do~instructions[1]~parent, "NOP")
+
+/******************************************************************************/
+/* The top of the chain: a body's parent is its directive (the prolog's, the  */
+/* package); a directive's and the End.Of.Source's, the package; the          */
+/* package's, .nil.                                                           */
+/******************************************************************************/
+
+::Method test_parent_top
+  package = self~package( .Array~of("Say 1", "::Routine r", "  Return 1") )
+  self~assertNull(package~parent, "the package is the root")
+  self~assertSame(package, package~prolog~body~parent, "the prolog's body")
+  directive = package~directives[1]
+  self~assertSame(package, directive~parent, "the ::ROUTINE")
+  self~assertSame(directive, directive~body~parent, "the routine's body")
+  self~assertSame(directive~body, directive~body[1]~parent, "RETURN")
+  self~assertTrue(package~endOfSource~isA(.End.Of.Source), "endOfSource")
+  self~assertSame(package, package~endOfSource~parent, "the End.Of.Source")
+
+/******************************************************************************/
+/* On this file: every clause that the chain names reaches the package, and   */
+/* every element has a clause.                                                */
+/******************************************************************************/
+
+::Method test_tree_of_this_file
+  Parse Source . . file
+  source = CharIn(file, 1, Chars(file))~makeArray
+  Call Stream file, "C", "Close"
+  package = .Rexx.Parser~new(file, source)~package
+  clauses = 0
+  e = package~firstElement
+  Loop While e \== .Nil
+    self~assertNotNull(e~clause, "the element at" e~from "has a clause")
+    c = e~ownerClause
+    If c \== .Nil Then Do
+      clauses += 1
+      self~assertSame(e, c~end, "the clause at" e~from "ends there")
+      node = c
+      Loop While node~parent \== .Nil
+        node = node~parent
+      End
+      self~assertSame(package, node, "the clause at" e~from "reaches the root")
+    End
+    e = e~next
+  End
+  self~assertTrue(clauses > 100, "this file has clauses")
