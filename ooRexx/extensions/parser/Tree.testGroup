@@ -38,8 +38,8 @@
 /*----------------------------------------------------------------------------*/
 /******************************************************************************/
 /*                                                                            */
-/* Tree.testGroup - Navigating the tree: element~clause and parent            */
-/* ===============================================================            */
+/* Tree.testGroup - Navigating the tree: element~clause, parent, children    */
+/* =========================================================================  */
 /*                                                                            */
 /* This program is part of the Rexx Parser package                            */
 /* [See https://rexx.epbcn.com/rexx-parser/]                                  */
@@ -50,6 +50,8 @@
 /* -------- ------- --------------------------------------------------------- */
 /* 20261124    0.7  First version: element~clause, the parent of clauses,     */
 /*                  instructions, bodies and directives, and endOfSource      */
+/* 20261124         children, the parent of expressions, terms and templates, */
+/*                  and source literals (Executor)                            */
 /*                                                                            */
 /******************************************************************************/
 
@@ -196,3 +198,123 @@ Else
     e = e~next
   End
   self~assertTrue(clauses > 100, "this file has clauses")
+
+/******************************************************************************/
+/* children: the nodes a node contains, in source order. Elements are not     */
+/* children. The labels of a clause are its siblings.                         */
+/******************************************************************************/
+
+::Method test_children_blocks
+  body = self~package( .Array~of("lab: Do i = 1 To n", "  Say i", "End") ) -
+    ~prolog~body
+  kids = body~children
+  self~assertTrue(kids[1]~isA(.Label.Clause), "the label comes first")
+  self~assertSame(body[1], kids[2], "then the DO")
+  self~assertTrue(kids[3]~isA(.Implicit.Exit.Instruction), "the implicit EXIT")
+  self~assertEquals(3, kids~items, "three children")
+  do = body[1]
+  self~assertSame(do~doClause, do~children[1], "DO: the DO clause")
+  self~assertSame(do~instructions[1], do~children[2], "DO: SAY")
+  self~assertSame(do~endClause, do~children[3], "DO: END")
+  terms = do~doClause~children
+  self~assertEquals(2, terms~items, "1 and n, not the control variable")
+  self~assertEquals("1", terms[1]~begin~source, "1")
+  self~assertEquals("n", terms[2]~begin~source, "n")
+
+::Method test_children_expressions
+  instruction = self~package( .Array~of("x = f(1, a + 2)") )~prolog~body[1]
+  kids = instruction~children
+  self~assertEquals(2, kids~items, "x and the call")
+  self~assertTrue(kids[1]~isA(.Symbol.Term), "x")
+  call = kids[2]
+  self~assertTrue(call~isA(.Function.Call.Term), "f(...)")
+  args = call~children[1]
+  self~assertTrue(args~isA(.Arguments), "its arguments")
+  self~assertEquals(2, args~children~items, "1 and a + 2: the comma is not")
+  sum = args~children[2]
+  self~assertTrue(sum~isA(.Addition.Expression), "a + 2")
+  self~assertEquals(2, sum~children~items, "a and 2: the operator is not")
+  self~assertSame(args, sum~parent, "the parent of a + 2")
+  self~assertSame(call, args~parent, "the parent of the arguments")
+  self~assertSame(instruction, call~parent, "the parent of the call")
+
+::Method test_children_templates
+  instruction = self~package( .Array~of("Parse Var x a +3 b") )~prolog~body[1]
+  list = instruction~templates
+  self~assertSame(list, instruction~children[2], "x, then the template list")
+  self~assertSame(instruction, list~parent, "its parent")
+  template = list~children[1]
+  self~assertSame(list, template~parent, "a template")
+  kids = template~children
+  self~assertEquals(3, kids~items, "a, +3, b")
+  self~assertTrue(kids[2]~isA(.Prefixed.Template), "+3")
+  self~assertSame(template, kids[2]~parent, "the parent of +3")
+
+::Method test_children_package
+  source = .Array~of("Say 1", "::Class C", "::Constant k (1 + 2)",        -
+    "::Routine r", "  Return 1")
+  package = self~package( source )
+  kids = package~children
+  self~assertEquals(5, kids~items, "the prolog, three directives, the end")
+  self~assertSame(package~prolog~body, kids[1], "the body of the prolog")
+  self~assertSame(package~endOfSource, kids[5], "the End.Of.Source")
+  constant = kids[3]
+  self~assertTrue(constant~value~isA(.SubExpression), "(1 + 2)")
+  self~assertTrue(constant~children~hasItem(constant~value), "its value")
+  self~assertSame(constant, constant~value~parent, "the value's parent")
+  routine = kids[4]
+  self~assertSame(routine~body, routine~children[1], "the routine's body")
+
+/******************************************************************************/
+/* A source literal (Executor): its clauses are inside the clause that holds  */
+/* it, and the "{" belongs to that clause.                                    */
+/******************************************************************************/
+
+::Method test_children_source_literal
+  options = .Array~of( .Array~of("EXECUTOR", 1) )
+  package = .Rexx.Parser~new("tree", .Array~of("x = {Say 1}"), options) -
+    ~package
+  assignment = package~prolog~body[1]
+  literal = assignment~expression
+  self~assertTrue(literal~isA(.Source.Literal), "a source literal")
+  self~assertSame(assignment, literal~begin~clause, "the { is in x = ...")
+  self~assertSame(assignment, package~firstElement~clause, "the head too")
+  self~assertSame(assignment, literal~parent, "the literal's parent")
+  kids = literal~children
+  self~assertTrue(kids[1]~isA(.Null.Clause), "the clause that { ends")
+  self~assertTrue(kids[2]~isA(.Say.Instruction), "SAY")
+  self~assertTrue(kids[kids~items]~isA(.Source.Literal.End), "the }")
+  Do kid Over kids
+    self~assertSame(literal, kid~parent, kid~class~id)
+  End
+
+/******************************************************************************/
+/* On this file: from the package down, every node is the child of one node, */
+/* which is its parent (stored for a clause, found for any other node), and   */
+/* the children come in the order of the chain.                               */
+/******************************************************************************/
+
+::Method test_children_of_this_file
+  Parse Source . . file
+  source = CharIn(file, 1, Chars(file))~makeArray
+  Call Stream file, "C", "Close"
+  package = .Rexx.Parser~new(file, source)~package
+  order = .IdentityTable~new; n = 0
+  e = package~firstElement
+  Loop While e \== .Nil; n += 1; order[e] = n; e = e~next; End
+  seen = .IdentityTable~new
+  queue = .Queue~of(package)
+  Loop While queue~items > 0
+    node = queue~pull
+    previous = 0
+    Do kid Over node~children
+      self~assertFalse(seen~hasIndex(kid), "a node with two parents")
+      seen[kid] = 1
+      self~assertSame(node, kid~parent, kid~class~id "under" node~class~id)
+      first = order[TreeFirstElement(kid)]
+      self~assertTrue(first > previous, kid~class~id "in source order")
+      previous = first
+      queue~queue(kid)
+    End
+  End
+  self~assertTrue(seen~items > 1000, "this file has nodes")
