@@ -52,6 +52,7 @@
 /*                  instructions, bodies and directives, and endOfSource      */
 /* 20261124         children, the parent of expressions, terms and templates, */
 /*                  and source literals (Executor)                            */
+/* 20261124         Rexx.Node: every node is one, and nothing else is         */
 /*                                                                            */
 /******************************************************************************/
 
@@ -289,6 +290,32 @@ Else
   End
 
 /******************************************************************************/
+/* Rexx.Node: the package, clauses, expressions, terms and templates are      */
+/* nodes; elements and instruction lists are not.                             */
+/******************************************************************************/
+
+::Method test_rexx_node
+  package = self~package( .Array~of("x = f(1, a + 2)", "Parse Var x a +3 b") )
+  body = package~prolog~body
+  assignment = body[1]
+  call = assignment~children[2]
+  sum = call~children[1]~children[2]
+  parse = body[2]
+  list = parse~templates
+  template = list~children[1]
+  prefixed = template~children[2]
+  nodes = .Array~of(package, body, assignment, call, call~children[1], sum, -
+    sum~children[1], parse, list, template, prefixed)
+  Do node Over nodes
+    self~assertTrue(node~isA(.Rexx.Node), node~class~id "is a node")
+  End
+  self~assertFalse(assignment~begin~isA(.Rexx.Node), "an element is not")
+  self~assertFalse(body~instructions~isA(.Rexx.Node), "an instruction list")
+  self~assertTrue(.Rexx.Clause~isSubclassOf(.Rexx.Node), "Rexx.Clause")
+  self~assertTrue(.Rexx.Expression~isSubclassOf(.Rexx.Node), "Rexx.Expression")
+  self~assertTrue(.Rexx.Term~isSubclassOf(.Rexx.Node), "Rexx.Term")
+
+/******************************************************************************/
 /* On this file: from the package down, every node is the child of one node, */
 /* which is its parent (stored for a clause, found for any other node), and   */
 /* the children come in the order of the chain.                               */
@@ -310,6 +337,7 @@ Else
     Do kid Over node~children
       self~assertFalse(seen~hasIndex(kid), "a node with two parents")
       seen[kid] = 1
+      self~assertTrue(kid~isA(.Rexx.Node), kid~class~id "is a node")
       self~assertSame(node, kid~parent, kid~class~id "under" node~class~id)
       first = order[TreeFirstElement(kid)]
       self~assertTrue(first > previous, kid~class~id "in source order")
