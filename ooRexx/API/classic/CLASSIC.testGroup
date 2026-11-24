@@ -883,6 +883,17 @@ syntax:
   call rxfuncquery 'NoSuchRegistered2134'
   self~assertEquals(1, result)
 
+-- a classic function in a library that is not an ooRexx package can still be
+-- declared with ::ROUTINE ... EXTERNAL "REGISTERED ..."
+::method 'test_59_externalfunction_registered_directive_classic'
+  -- MyTestExtFunc called with no arguments only answers 0; the directive
+  -- registers RegisteredDirective, dropped at the end
+  r = .routine~new('x', ('call RegisteredDirective', 'return result', -
+    '::routine RegisteredDirective external "REGISTERED orxclassic1 MyTestExtFunc"'))
+  self~assertEquals(0, r~call)
+  call rxfuncdrop 'RegisteredDirective'
+  self~assertEquals(0, result)
+
 -- Note: The order of these tests is very important.
 
 ::method 'test_60_subcom'
