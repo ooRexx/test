@@ -54,7 +54,8 @@
 /*                  and source literals (Executor)                            */
 /* 20261124         Rexx.Node: every node is one, and nothing else is         */
 /* 20261125         The children of ADDRESS: the targets of STREAM and USING  */
-/* 20261125         firstElement and lastElement, in every node              */
+/* 20261125         firstElement and lastElement, in every node               */
+/* 20261125         The clause of a directive (directiveClause)               */
 /*                                                                            */
 /******************************************************************************/
 
@@ -98,7 +99,7 @@ Else
 
 /******************************************************************************/
 /* A ::RESOURCE: its clause spans the data and the ::END, so the end of its   */
-/* first line is inside it, and belongs to the directive.                     */
+/* first line is inside it, and belongs to the clause of the directive.       */
 /******************************************************************************/
 
 ::Method test_element_clause_resource
@@ -107,7 +108,8 @@ Else
   self~assertTrue(directive~isA(.Resource.Directive), "a ::RESOURCE")
   e = directive~begin~next
   Loop While e \== directive~end
-    self~assertSame(directive, e~clause, e~from "is in the ::RESOURCE")
+    self~assertSame(directive~directiveClause, e~clause, -
+      e~from "is in the ::RESOURCE")
     e = e~next
   End
 
@@ -279,10 +281,12 @@ Else
   self~assertSame(package~endOfSource, kids[5], "the End.Of.Source")
   constant = kids[3]
   self~assertTrue(constant~value~isA(.SubExpression), "(1 + 2)")
-  self~assertTrue(constant~children~hasItem(constant~value), "its value")
-  self~assertSame(constant, constant~value~parent, "the value's parent")
+  clause = constant~directiveClause
+  self~assertTrue(clause~children~hasItem(constant~value), "its value")
+  self~assertSame(clause, constant~value~parent, "the value's parent")
   routine = kids[4]
-  self~assertSame(routine~body, routine~children[1], "the routine's body")
+  self~assertSame(routine~directiveClause, routine~children[1], "its clause")
+  self~assertSame(routine~body, routine~children[2], "the routine's body")
 
 /******************************************************************************/
 /* A source literal (Executor): its clauses are inside the clause that holds  */
@@ -478,3 +482,33 @@ Else
       queue~queue(kid)
     End
   End
+
+/******************************************************************************/
+/* The clause of a directive: a node of its own, as the doClause of a DO. The */
+/* directive goes to the end of its body; its clause, to its semicolon, which */
+/* belongs to the clause. The nodes inside the clause are its children.       */
+/******************************************************************************/
+
+::Method test_directive_clause
+  source = .Array~of("::Class C", "::Constant k (1 + 2) -- c", -
+    "::Routine r", "  Return 1")
+  package = self~package( source )
+  constant = package~directives[2]
+  clause = constant~directiveClause
+  self~assertTrue(clause~isA(.Directive.Clause), "a Directive.Clause")
+  self~assertTrue(clause~isA(.Rexx.Clause), "a clause")
+  self~assertSame(constant, clause~directive, "its directive")
+  self~assertSame(constant, clause~parent, "its parent")
+  self~assertSame(clause, constant~children[1], "the first child")
+  self~assertEquals("::Constant k (1 + 2) -- c;", self~elementsText(clause), -
+    "from the end of the previous clause to its semicolon")
+  self~assertSame(clause, clause~lastElement~clause, "it owns its semicolon")
+  self~assertSame(clause, clause~firstElement~next~clause, "and its keyword")
+  self~assertEquals(1, clause~children~items, "one child")
+  self~assertSame(constant~value, clause~children[1], "the value")
+  routine = package~directives[3]
+  self~assertSame(routine~directiveClause~lastElement~next, -
+    routine~body~firstElement, "the body follows the clause")
+  self~assertSame(routine~body~lastElement, routine~lastElement, -
+    "the directive goes to the end of its body")
+  self~assertEquals(0, routine~directiveClause~children~items, "no children")
