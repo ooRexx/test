@@ -53,6 +53,7 @@
 /* 20261124         children, the parent of expressions, terms and templates, */
 /*                  and source literals (Executor)                            */
 /* 20261124         Rexx.Node: every node is one, and nothing else is         */
+/* 20261125         The children of ADDRESS: the targets of STREAM and USING  */
 /*                                                                            */
 /******************************************************************************/
 
@@ -250,6 +251,22 @@ Else
   self~assertEquals(3, kids~items, "a, +3, b")
   self~assertTrue(kids[2]~isA(.Prefixed.Template), "+3")
   self~assertSame(template, kids[2]~parent, "the parent of +3")
+
+::Method test_children_address
+  source = .Array~of('Address SYSTEM "ls" With Error Using (e)' -
+    'Input Stream (i) Output Append Stem o.')
+  instruction = self~package( source )~prolog~body[1]
+  kids = instruction~children
+  self~assertEquals(3, kids~items, "the command and two targets: o. is not")
+  self~assertTrue(kids[1]~isA(.Literal.String.Term), "the command")
+  self~assertSame(instruction~redirectionTarget("ERROR"), kids[2], -
+    "(e), in source order")
+  self~assertSame(instruction~redirectionTarget("INPUT"), kids[3], "(i)")
+  self~assertSame(instruction, kids[2]~parent, "the parent of (e)")
+  self~assertSame(instruction, kids[3]~parent, "the parent of (i)")
+  targets = instruction~redirectionTargets
+  self~assertEquals(3, targets~items, "INPUT, OUTPUT and ERROR")
+  self~assertTrue(targets[2]~isA(.Element), "the stem o.")
 
 ::Method test_children_package
   source = .Array~of("Say 1", "::Class C", "::Constant k (1 + 2)",        -
