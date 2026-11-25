@@ -54,6 +54,7 @@
 /*                  and source literals (Executor)                            */
 /* 20261124         Rexx.Node: every node is one, and nothing else is         */
 /* 20261125         The children of ADDRESS: the targets of STREAM and USING  */
+/* 20261125         firstElement and lastElement, in every node              */
 /*                                                                            */
 /******************************************************************************/
 
@@ -363,3 +364,117 @@ Else
     End
   End
   self~assertTrue(seen~items > 1000, "this file has nodes")
+
+/******************************************************************************/
+/* firstElement and lastElement: the first and the last element of a node,   */
+/* both included. A clause goes from the end of the previous one to its own  */
+/* end-of-clause element (the first clause has also the head of the chain);  */
+/* an expression or a term, from its first token to its last one; a          */
+/* directive, to the end of its body; a node without elements has .Nil.      */
+/******************************************************************************/
+
+::Method elementsText
+  Use Strict Arg node
+  first = node~firstElement
+  If first == .Nil Then Return .Nil
+  text = ""
+  element = first
+  Loop
+    If element < .EL.END_OF_CLAUSE Then text ||= ";"
+    Else text ||= element~source
+    If element == node~lastElement Then Leave
+    element = element~next
+  End
+  Return text
+
+::Method test_first_last_element
+  source = .Array~of("x = y + 1 /* c */", "  Say f( a )  b", "Call g", -
+    "::Routine g", "  Return")
+  package = self~package( source )
+  self~assertSame(package~firstElement, package~begin, "the head")
+  self~assertSame(.Nil, package~lastElement~next, "the end of the chain")
+  body = package~prolog~body
+  self~assertSame(package~firstElement, body~firstElement, "the body: head")
+  assignment = body[1]
+  self~assertEquals(";x = y + 1 /* c */;", self~elementsText(assignment), -
+    "the first clause has the head and the comment")
+  self~assertEquals("x", self~elementsText(assignment~children[1]), "x")
+  self~assertEquals("y + 1", self~elementsText(assignment~children[2]), -
+    "the sum, without the comment")
+  say = body[2]
+  self~assertEquals("  Say f( a )  b;", self~elementsText(say), -
+    "a clause has the blanks before it")
+  concatenation = say~children[1]
+  self~assertEquals("f( a )  b", self~elementsText(concatenation), "f( a ) b")
+  call = concatenation~children[1]
+  self~assertEquals("f( a )", self~elementsText(call), "the call")
+  self~assertEquals("a", self~elementsText(call~children[1]), -
+    "the arguments, without the blanks")
+  arguments = body[3]~children[1]
+  self~assertSame(.Nil, arguments~firstElement, "no arguments: first")
+  self~assertSame(.Nil, arguments~lastElement, "no arguments: last")
+  exit = body[body~instructions~items]
+  self~assertTrue(exit~firstElement~isInserted, "the implicit EXIT: inserted")
+  self~assertSame(exit~firstElement~next, exit~lastElement, "and its ;")
+  self~assertTrue(exit~lastElement~isInserted, "inserted too")
+  routine = package~children[2]
+  self~assertEquals("::Routine g;  Return;;", self~elementsText(routine), -
+    "a directive goes to the end of its body")
+  self~assertSame(routine~body~lastElement, routine~lastElement, "its body")
+  self~assertSame(package~lastElement, package~endOfSource~lastElement, -
+    "End.Of.Source")
+
+::Method test_first_last_element_source_literal
+  options = .Array~of( .Array~of("EXECUTOR", 1) )
+  package = .Rexx.Parser~new("tree", .Array~of("x = {Say 1} ; y = 2"), -
+    options)~package
+  assignment = package~prolog~body[1]
+  literal = assignment~expression
+  self~assertEquals("{;Say 1;;}", self~elementsText(literal), -
+    "the literal, with the implicit EXIT")
+  self~assertEquals(";x = {;Say 1;;} ;", self~elementsText(assignment), -
+    "the assignment")
+  last = literal~children[literal~children~items]
+  self~assertEquals("}", self~elementsText(last), "the }")
+
+::Method test_first_last_element_of_this_file
+  Parse Source . . file
+  source = CharIn(file, 1, Chars(file))~makeArray
+  Call Stream file, "C", "Close"
+  package = .Rexx.Parser~new(file, source)~package
+  order = .IdentityTable~new; n = 0
+  e = package~firstElement
+  Loop While e \== .Nil; n += 1; order[e] = n; e = e~next; End
+  self~assertEquals(n, order[package~lastElement], "the package: all")
+  -- The clauses share out the chain
+  e = package~firstElement
+  Loop While e \== .Nil
+    clause = e~clause
+    self~assertTrue(order[clause~firstElement] <= order[e], "in its clause")
+    self~assertTrue(order[e] <= order[clause~lastElement], "in its clause")
+    e = e~next
+  End
+  queue = .Queue~of(package)
+  Loop While queue~items > 0
+    node = queue~pull
+    first = node~firstElement; last = node~lastElement
+    self~assertEquals(first == .Nil, last == .Nil, node~class~id)
+    If first \== .Nil Then Do
+      self~assertTrue(order[first] <= order[last], node~class~id "in order")
+      If node~isA(.Rexx.Clause) Then
+        self~assertTrue(last < .EL.END_OF_CLAUSE, node~class~id "ends at a ;")
+      Else If \node~isA(.Rexx.Package) Then Do
+        self~assertFalse(first~ignorable == 1, node~class~id "first: a token")
+        self~assertFalse(last~ignorable == 1, node~class~id "last: a token")
+      End
+    End
+    Do kid Over node~children
+      If first \== .Nil, kid~firstElement \== .Nil Then Do
+        self~assertTrue(order[first] <= order[kid~firstElement], -
+          node~class~id "contains" kid~class~id)
+        self~assertTrue(order[kid~lastElement] <= order[last], -
+          node~class~id "contains" kid~class~id)
+      End
+      queue~queue(kid)
+    End
+  End
