@@ -73,6 +73,7 @@
 /*                  REXX.PARSER.ERROR (THROW, RFE #31)                        */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20261125         The cut of the tree API: the new names and types          */
 /*                                                                            */
 /******************************************************************************/
 
@@ -376,10 +377,10 @@ Else
   -- Without the early checks, the parser accepts them
   self~assertEquals( "", self~parse( "Do Forever; Catch Syntax; Leave; End", .False ) )
   self~assertEquals( "", self~parse( "Do Label a; Catch Syntax; Iterate a; End", .False ) )
-  -- ~iteration is still the block, so that a compiler can raise the error
+  -- ~loopClause is still the block, so that a compiler can raise the error
   instruction = self~instructions( "Do Forever; Catch Syntax; Leave; End" )[1]
   leave = instruction~catchSections[1][2][1]
-  self~assertTrue( leave~iteration == instruction~doClause, "~iteration" )
+  self~assertTrue( leave~loopClause == instruction~doClause, "~loopClause" )
 
 /******************************************************************************/
 /* FINALLY                                                                    */
@@ -528,41 +529,46 @@ Else
   self~assertTrue( instruction~isA( .Do.Instruction ), "DO" )
   self~assertEquals( 1, instruction~instructions~items, "Body" )
   sections = instruction~catchSections
-  self~assertEquals( 3, sections~items, "Sections" )
+  self~assertEquals( 2, sections~items, "Sections" )
+  self~assertTrue( sections[1]~isA( .Catch.Section ), "Catch.Section" )
 
-  catch = sections[1][1]
+  catch = sections[1]~catchClause
   self~assertTrue( catch~isA( .Catch.Clause ), "CATCH" )
   self~assertTrue( catch~owner == instruction~doClause, "Owner" )
   self~assertEquals( "C", catch~variable~symbol~value, "Variable" )
   conditions = catch~conditions
   self~assertEquals( 3, conditions~items, "Conditions" )
-  self~assertEquals( "SYNTAX", conditions[1]~condition~value )
+  self~assertTrue( conditions[1]~isA( .Condition.Reference ), "Reference" )
+  self~assertEquals( "SYNTAX", conditions[1]~name~value )
   self~assertEquals( "42.3",   conditions[1]~code~value )
   self~assertTrue(   conditions[1]~sign~isNil, "No sign" )
-  self~assertEquals( "ERROR",  conditions[2]~condition~value )
+  self~assertEquals( "ERROR",  conditions[2]~name~value )
   self~assertEquals( "-",      conditions[2]~sign~value )
   self~assertEquals( "1",      conditions[2]~code~value )
-  self~assertEquals( "USER",   conditions[3]~condition~value )
+  self~assertEquals( "USER",   conditions[3]~name~value )
   self~assertEquals( "OOPS",   conditions[3]~userCondition~value )
-  self~assertEquals( 1, sections[1][2]~items, "First clause code" )
+  self~assertEquals( 1, sections[1]~instructions~items, "First clause code" )
 
-  self~assertTrue( sections[2][1]~variable~isNil, "No variable" )
-  self~assertEquals( 0, sections[2][2]~items, "Second clause code" )
+  self~assertTrue( sections[2]~catchClause~variable~isNil, "No variable" )
+  self~assertEquals( 0, sections[2]~instructions~items, "Second clause code" )
 
-  finally = sections[3][1]
+  finallySection = instruction~finallySection
+  self~assertTrue( finallySection~isA( .Finally.Section ), "Finally.Section" )
+  finally = finallySection~finallyClause
   self~assertTrue( finally~isA( .Finally.Clause ), "FINALLY" )
-  self~assertTrue( instruction~finallyClause == finally, "~finallyClause" )
-  self~assertEquals( 1, sections[3][2]~items, "FINALLY code" )
-  self~assertTrue( sections[3][2][1]~isA( .Say.Instruction ), "SAY" )
+  self~assertEquals( 1, finallySection~instructions~items, "FINALLY code" )
+  self~assertTrue( finallySection~instructions[1]~isA( .Say.Instruction ), -
+    "SAY" )
 
   -- Blocks without clauses, and IF
   instructions = self~instructions( ( "Do; Nop; End", "If 1 Then Nop", -
     "Select; When 1 Then Nop; Catch Halt; End" ) )
   self~assertEquals( 0, instructions[1]~catchSections~items, "No sections" )
-  self~assertTrue( instructions[1]~finallyClause~isNil, "No FINALLY" )
+  self~assertTrue( instructions[1]~finallySection~isNil, "No FINALLY" )
   self~assertEquals( 0, instructions[2]~catchSections~items, "IF" )
   self~assertEquals( 1, instructions[3]~catchSections~items, "SELECT" )
-  self~assertTrue( instructions[3]~finallyClause~isNil, "SELECT, no FINALLY" )
+  self~assertTrue( instructions[3]~finallySection~isNil, -
+    "SELECT, no FINALLY" )
 
 /******************************************************************************/
 /* Highlighting: the categories of the elements                               */

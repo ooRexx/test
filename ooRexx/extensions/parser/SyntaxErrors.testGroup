@@ -71,6 +71,7 @@
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
 /* 20261124         Duplicate class or routine when the first one is public,  */
 /*                  and ::ANNOTATE of a public class or routine               */
+/* 20261125         The cut of the tree API: the new names and types          */
 /*                                                                            */
 /******************************************************************************/
 
@@ -428,7 +429,7 @@ Else
 
 ::Method test_iterate_28_5_no_early_checks
   -- ITERATE naming a SELECT or a simple DO is 28.5 when it runs, as in
-  -- ooRexx: with no early checks, it parses, and its ~iteration is the
+  -- ooRexx: with no early checks, it parses, and its ~loopClause is the
   -- block it names (a compiler raises the 28.5).
   sources = .Array~of(                                              -
     .Array~of( "Do Label b", "  Iterate b", "End" ),                -
@@ -444,7 +445,7 @@ Else
   do = package~prolog~body~instructions[1]
   iterate = do~instructions[1]
   self~assertTrue( iterate~isA( .Iterate.Instruction ), "An ITERATE" )
-  self~assertTrue( iterate~iteration == do~doClause, -
+  self~assertTrue( iterate~loopClause == do~doClause, -
     "The target of the ITERATE is the simple DO" )
 
 /******************************************************************************/

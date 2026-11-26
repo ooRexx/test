@@ -56,6 +56,10 @@
 /* 20261125         The children of ADDRESS: the targets of STREAM and USING  */
 /* 20261125         firstElement and lastElement, in every node               */
 /* 20261125         The clause of a directive (directiveClause)               */
+/* 20261125         The cut of the tree API: the new names and types, and     */
+/*                  tests of what it adds (USE ARG, ::ANNOTATE, ::CLASS,      */
+/*                  ::EXTENSION, ::ATTRIBUTE, END, the expression lists,      */
+/*                  sourceLines, read-only elements)                          */
 /*                                                                            */
 /******************************************************************************/
 
@@ -138,12 +142,16 @@ Else
   self~assertSame(if, if~elseInstruction~parent, "IF: the ELSE instruction")
   self~assertSame(body, if~labels[1]~parent,     "a label, in the body")
   select = body[3]
-  self~assertSame(select, select~whenThenInstructions[1][1]~parent, "WHEN")
-  self~assertSame(select, select~whenThenInstructions[1][3]~parent, "NOP")
-  self~assertSame(select, select~otherwiseSequence[1]~parent, "OTHERWISE: SAY")
+  section = select~whenSections[1]
+  self~assertTrue(section~isA(.When.Section), "a When.Section")
+  self~assertSame(select, section~whenClause~parent,      "WHEN")
+  self~assertSame(select, section~thenInstruction~parent, "NOP")
+  self~assertSame(select, select~otherwiseInstructions[1]~parent, -
+    "OTHERWISE: SAY")
   catch = body[4]
-  self~assertSame(catch, catch~catchSections[1][1]~parent,    "CATCH")
-  self~assertSame(catch, catch~catchSections[1][2][1]~parent, "CATCH: SAY")
+  section = catch~catchSections[1]
+  self~assertSame(catch, section~catchClause~parent,     "CATCH")
+  self~assertSame(catch, section~instructions[1]~parent, "CATCH: SAY")
 
 /******************************************************************************/
 /* The label of a block instruction is in the body, with the instruction, not */
@@ -161,7 +169,7 @@ Else
 
 /******************************************************************************/
 /* The top of the chain: a body's parent is its directive (the prolog's, the  */
-/* package); a directive's and the End.Of.Source's, the package; the          */
+/* package); a directive's and the End.Of.Source.Clause's, the package; the   */
 /* package's, .nil.                                                           */
 /******************************************************************************/
 
@@ -173,8 +181,9 @@ Else
   self~assertSame(package, directive~parent, "the ::ROUTINE")
   self~assertSame(directive, directive~body~parent, "the routine's body")
   self~assertSame(directive~body, directive~body[1]~parent, "RETURN")
-  self~assertTrue(package~endOfSource~isA(.End.Of.Source), "endOfSource")
-  self~assertSame(package, package~endOfSource~parent, "the End.Of.Source")
+  self~assertTrue(package~endOfSource~isA(.End.Of.Source.Clause), "endOfSource")
+  self~assertSame(package, package~endOfSource~parent, -
+    "the End.Of.Source.Clause")
 
 /******************************************************************************/
 /* On this file: every clause that the chain names reaches the package, and   */
@@ -262,14 +271,18 @@ Else
   kids = instruction~children
   self~assertEquals(3, kids~items, "the command and two targets: o. is not")
   self~assertTrue(kids[1]~isA(.Literal.String.Term), "the command")
-  self~assertSame(instruction~redirectionTarget("ERROR"), kids[2], -
+  self~assertSame(instruction~error~target, kids[2], -
     "(e), in source order")
-  self~assertSame(instruction~redirectionTarget("INPUT"), kids[3], "(i)")
+  self~assertSame(instruction~input~target, kids[3], "(i)")
   self~assertSame(instruction, kids[2]~parent, "the parent of (e)")
   self~assertSame(instruction, kids[3]~parent, "the parent of (i)")
-  targets = instruction~redirectionTargets
-  self~assertEquals(3, targets~items, "INPUT, OUTPUT and ERROR")
-  self~assertTrue(targets[2]~isA(.Element), "the stem o.")
+  self~assertTrue(instruction~input~isA(.Address.Redirection), "INPUT")
+  self~assertEquals("USING",  instruction~error~type,    "ERROR USING")
+  self~assertEquals("STREAM", instruction~input~type,    "INPUT STREAM")
+  self~assertEquals("STEM",   instruction~output~type,   "OUTPUT STEM")
+  self~assertEquals("APPEND", instruction~output~option, "OUTPUT APPEND")
+  self~assertEquals("",       instruction~input~option,  "no option")
+  self~assertTrue(instruction~output~target~isA(.Element), "the stem o.")
 
 ::Method test_children_package
   source = .Array~of("Say 1", "::Class C", "::Constant k (1 + 2)",        -
@@ -278,9 +291,9 @@ Else
   kids = package~children
   self~assertEquals(5, kids~items, "the prolog, three directives, the end")
   self~assertSame(package~prolog~body, kids[1], "the body of the prolog")
-  self~assertSame(package~endOfSource, kids[5], "the End.Of.Source")
+  self~assertSame(package~endOfSource, kids[5], "the End.Of.Source.Clause")
   constant = kids[3]
-  self~assertTrue(constant~value~isA(.SubExpression), "(1 + 2)")
+  self~assertTrue(constant~value~isA(.SubExpression.Term), "(1 + 2)")
   clause = constant~directiveClause
   self~assertTrue(clause~children~hasItem(constant~value), "its value")
   self~assertSame(clause, constant~value~parent, "the value's parent")
@@ -306,7 +319,7 @@ Else
   kids = literal~children
   self~assertTrue(kids[1]~isA(.Null.Clause), "the clause that { ends")
   self~assertTrue(kids[2]~isA(.Say.Instruction), "SAY")
-  self~assertTrue(kids[kids~items]~isA(.Source.Literal.End), "the }")
+  self~assertTrue(kids[kids~items]~isA(.Source.Literal.End.Clause), "the }")
   Do kid Over kids
     self~assertSame(literal, kid~parent, kid~class~id)
   End
@@ -426,7 +439,7 @@ Else
     "a directive goes to the end of its body")
   self~assertSame(routine~body~lastElement, routine~lastElement, "its body")
   self~assertSame(package~lastElement, package~endOfSource~lastElement, -
-    "End.Of.Source")
+    "End.Of.Source.Clause")
 
 ::Method test_first_last_element_source_literal
   options = .Array~of( .Array~of("EXECUTOR", 1) )
@@ -465,7 +478,7 @@ Else
     self~assertEquals(first == .Nil, last == .Nil, node~class~id)
     If first \== .Nil Then Do
       self~assertTrue(order[first] <= order[last], node~class~id "in order")
-      If node~isA(.Rexx.Clause) Then
+      If node~isA(.Rexx.Clause) | node~isA(.Code.Body) Then
         self~assertTrue(last < .EL.END_OF_CLAUSE, node~class~id "ends at a ;")
       Else If \node~isA(.Rexx.Package) Then Do
         self~assertFalse(first~ignorable == 1, node~class~id "first: a token")
@@ -512,3 +525,145 @@ Else
   self~assertSame(routine~body~lastElement, routine~lastElement, -
     "the directive goes to the end of its body")
   self~assertEquals(0, routine~directiveClause~children~items, "no children")
+
+::Method test_use_argument
+  source = .Array~of("Use Strict Arg a, , b = 3, c.~d, ...")
+  use = self~package( source )~prolog~body~instructions[1]
+  self~assertEquals(4, use~count, "four positions")
+  self~assertEquals("...", use~ellipsis~source, "the ellipsis")
+  arguments = use~arguments
+  self~assertEquals(4, arguments~size, "four arguments...")
+  self~assertEquals(3, arguments~items, "... one of them a hole")
+  self~assertTrue(arguments[2] == .Nil, "the hole")
+  Do i Over 1, 3, 4
+    self~assertTrue(arguments[i]~isA(.Use.Argument), "a Use.Argument" i)
+  End
+  self~assertEquals("A", arguments[1]~target~symbol~value, "the first target")
+  self~assertTrue(arguments[1]~defaultValue == .Nil, "no default")
+  self~assertEquals("3", arguments[3]~defaultValue~value, "a default")
+  self~assertTrue(arguments[4]~target~isA(.Message.Term), "a message term")
+  use = self~package( .Array~of("Use Arg a") )~prolog~body~instructions[1]
+  self~assertTrue(use~ellipsis == .Nil, "no ellipsis")
+
+::Method test_annotation
+  source = .Array~of("::Routine r", "::Annotate Routine r  k1 -3  k2 'v'")
+  annotate = self~package( source )~directives[2]
+  self~assertEquals("ROUTINE", annotate~kind, "the kind")
+  self~assertEquals("R", annotate~name~value, "the name")
+  annotations = annotate~annotations
+  self~assertEquals(2, annotations~items, "two annotations")
+  self~assertTrue(annotations[1]~isA(.Annotation), "an Annotation")
+  self~assertEquals("K1", annotations[1]~name~value, "the first name")
+  self~assertEquals("-", annotations[1]~sign~source, "a sign")
+  self~assertEquals("3", annotations[1]~value~value, "the first value")
+  self~assertTrue(annotations[2]~sign == .Nil, "no sign")
+  self~assertEquals("v", annotations[2]~value~value, "the second value")
+
+::Method test_class_directive
+  source = .Array~of(                                                    -
+    "::Class A Public Abstract MetaClass ns:M SubClass B Inherit C ns:D", -
+    "::Class E MixinClass F")
+  directives = self~package( source )~directives
+  class = directives[1]
+  self~assertEquals("A", class~name~value, "the name")
+  self~assertEquals(0, class~isPrivate, "public")
+  self~assertEquals(1, class~isAbstract, "abstract")
+  self~assertEquals(0, class~isMixinClass, "not a mixin")
+  metaclass = class~metaclass
+  self~assertTrue(metaclass~isA(.Class.Reference), "a Class.Reference")
+  self~assertEquals("NS", metaclass~namespace~value, "a namespace")
+  self~assertEquals("M", metaclass~name~value, "the metaclass")
+  self~assertTrue(class~superclass~namespace == .Nil, "no namespace")
+  self~assertEquals("B", class~superclass~name~value, "the superclass")
+  inherits = class~inherits
+  self~assertEquals(2, inherits~items, "two inherited")
+  self~assertEquals("C", inherits[1]~name~value, "the first")
+  self~assertEquals("NS", inherits[2]~namespace~value, "the second, qualified")
+  self~assertEquals("D", inherits[2]~name~value, "the second")
+  class = directives[2]
+  self~assertEquals(1, class~isPrivate, "private by default")
+  self~assertEquals(0, class~isAbstract, "not abstract")
+  self~assertEquals(1, class~isMixinClass, "a mixin")
+  self~assertEquals("F", class~superclass~name~value, "its superclass")
+  self~assertTrue(class~metaclass == .Nil, "no metaclass")
+  self~assertEquals(0, class~inherits~items, "none inherited")
+
+::Method test_extension_directive
+  source = .Array~of("::Extension G Inherit H ns:I", "::Extension J")
+  options = .Array~of( ("EXECUTOR", 1) )
+  directives = .Rexx.Parser~new("tree", source, options)~package~directives
+  inherits = directives[1]~inherits
+  self~assertEquals("G", directives[1]~name~value, "the name")
+  self~assertEquals(2, inherits~items, "two inherited")
+  self~assertTrue(inherits[1]~isA(.Class.Reference), "a Class.Reference")
+  self~assertTrue(inherits[1]~namespace == .Nil, "no namespace")
+  self~assertEquals("H", inherits[1]~name~value, "the first")
+  self~assertEquals("NS", inherits[2]~namespace~value, "a namespace")
+  self~assertEquals("I", inherits[2]~name~value, "the second")
+  self~assertEquals(0, directives[2]~inherits~items, "none inherited")
+
+::Method test_attribute_directive
+  source = .Array~of("::Attribute x Get Private", "::Attribute y")
+  directives = self~package( source )~directives
+  self~assertEquals("X", directives[1]~name~value, "the name")
+  self~assertEquals(1, directives[1]~hasGetter, "a getter...")
+  self~assertEquals(0, directives[1]~hasSetter, "... and no setter")
+  self~assertEquals(1, directives[1]~isPrivate, "private")
+  self~assertEquals(1, directives[2]~hasGetter, "both by default...")
+  self~assertEquals(1, directives[2]~hasSetter, "... getter and setter")
+  self~assertEquals(0, directives[2]~isPrivate, "public by default")
+
+::Method test_end_clause_name
+  source = .Array~of("Do i = 1 To 3", "End i", "Do 2", "End")
+  instructions = self~package( source )~prolog~body~instructions
+  name = instructions[1]~endClause~name
+  self~assertTrue(name~isA(.Element), "an element")
+  self~assertEquals("I", name~value, "the name after END")
+  self~assertTrue(instructions[2]~endClause~name == .Nil, "no name")
+  routine = self~package( .Array~of("Say 1") )~prolog
+  self~assertTrue(routine~name == .Nil, "the prolog has no name")
+
+::Method test_expression_lists
+  source = .Array~of("If a = 1, b = 2 Then Say 1, 2", "x = 1, , 2", "y =")
+  options = .Array~of( ("EMPTYASSIGNMENTS", 1) )
+  package = .Rexx.Parser~new("tree", source, options)~package
+  instructions = package~prolog~body~instructions
+  list = instructions[1]~ifClause~expressions
+  self~assertTrue(list~isA(.Logical.Expression.List), "a logical list")
+  self~assertFalse(list~isA(.Rexx.Expression), "not an expression")
+  self~assertEquals(2, list~expressions~items, "two expressions")
+  self~assertEquals(3, list~sequence~items, "and a comma")
+  term = instructions[1]~thenInstruction~expression
+  self~assertTrue(term~isA(.Array.Term), "an array term")
+  self~assertTrue(term~isA(.Rexx.Expression), "an expression")
+  self~assertEquals(2, term~expressionList~items, "two expressions")
+  term = instructions[2]~expression
+  self~assertTrue(term~isA(.Array.Term), "an assigned array term")
+  self~assertEquals(3, term~expressionList~size, "three positions...")
+  self~assertFalse(term~expressionList~hasIndex(2), "... with a hole")
+  self~assertTrue(instructions[3]~expression == .Nil, "an empty assignment")
+  say = self~package( .Array~of("Say 1") )~prolog~body~instructions[1]
+  self~assertFalse(say~expression~isA(.Array.Term), "a lone expression")
+
+::Method test_source_lines
+  source = .Array~of("/* one", "two */ Nop")
+  element = self~package( source )~firstElement
+  Loop Until element < .EL.STANDARD_COMMENT
+    element = element~next
+  End
+  self~assertEquals("/* one" || "0a"x || "two */", element~source, -
+    "the lines, with a line feed")
+  self~assertEquals(2, element~sourceLines~items, "two lines")
+  self~assertEquals("two */", element~sourceLines[2], "the second line")
+  self~assertTrue(element~isMultiLine, "multi-line")
+  nop = element~next~next
+  self~assertEquals("Nop", nop~source, "a single line")
+  self~assertEquals(1, nop~sourceLines~items, "one line")
+  self~assertFalse(nop~isMultiLine, "not multi-line")
+
+::Method test_element_attributes_read_only
+  element = self~package( .Array~of("Say 1") )~firstElement
+  Do name Over "NEXT", "PREV", "FROM", "TO", "SOURCE", "VALUE", "CATEGORY", -
+    "SUBCATEGORY", "CLOSING", "IGNORABLE", "CLAUSENUMBER", "CONTINUATION"
+    self~assertFalse(element~hasMethod(name"="), name "is read-only")
+  End

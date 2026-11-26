@@ -62,6 +62,7 @@
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
 /* 20261121         test_description: the report says "running NAME line N",  */
 /*                  as ooRexx                                                 */
+/* 20261125         The cut of the tree API: the new names and types          */
 /*                                                                            */
 /******************************************************************************/
 
@@ -240,8 +241,8 @@ Else
     "throw user x description 'd' additional 1" )[1]
   self~assertTrue( instruction~isA( .Raise.Instruction ), "Subclass of RAISE" )
   self~assertEquals( "THROW", instruction~instructionName )
-  self~assertEquals( "USER",  instruction~condition~value )
-  self~assertEquals( "X",     instruction~userCondition~value )
+  self~assertEquals( "USER",  instruction~condition~name~value )
+  self~assertEquals( "X",     instruction~condition~userCondition~value )
   self~assertEquals( "'d'",   instruction~description~source )
   self~assertTrue( instruction~return~isNil, "No RETURN" )
   self~assertTrue( instruction~exit~isNil,   "No EXIT"   )

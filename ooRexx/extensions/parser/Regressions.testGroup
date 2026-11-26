@@ -61,6 +61,7 @@
 /* 20261123         With EXPERIMENTAL, "[" does not start a table constructor: */
 /*                  they are gone                                             */
 /* 20261124         Prefixed.Template~begin: the prefix, not its own name     */
+/* 20261125         The cut of the tree API: the new names and types          */
 /*                                                                            */
 /******************************************************************************/
 
@@ -335,7 +336,6 @@ Else
   self~assertTrue(body[3]~isA(.Implicit.Exit.Instruction), "the implicit EXIT")
   self~assertEquals(1, body[3]~terminating, "the implicit EXIT is terminating")
   directives = package~directives
-  self~assertEquals(0, directives[1]~isConstant, "a ::METHOD is not a constant")
   self~assertNull(directives[1]~body[1]~namedArguments, "no NAMEDARGUMENTS")
   self~assertEquals(6, directives[2]~fromLine, "R starts on line 6")
   self~assertEquals(7, directives[2]~toLine,   "R ends on line 7")
