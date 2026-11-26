@@ -54,6 +54,10 @@
 /*                  start-from=; a bad option says where its block is        */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20261126    1.0  A mistake in the document is a Rexx.Parser.DocumentError  */
+/*                  (USER REXX.PARSER.DOCUMENTERROR): the tests of the        */
+/*                  errors catch it; new tests for a bad patch=, a mention,   */
+/*                  the default options, and the class itself                 */
 /*                                                                            */
 /******************************************************************************/
 
@@ -252,28 +256,25 @@ Else
 /******************************************************************************/
 
 ::Method test_missing_end_marker
-  self~expectSyntax(88.900)
-  result = FencedCode("test.md", .resources~MissingEnd)
+  error = self~documentError(.resources~MissingEnd)
+  self~assertEquals("test.md:1: Missing end marker for this code block", -
+    error~description)
+  self~assertEquals("```rexx", error~sourceLine)
 
 /******************************************************************************/
 /* Invalid option                                                             */
 /******************************************************************************/
 
 ::Method test_bad_option
-  self~expectSyntax(88.900)
-  result = FencedCode("test.md", .resources~BadOption)
+  error = self~documentError(.resources~BadOption)
+  self~assertEquals("test.md:1: Invalid option 'bogus'", error~description)
 
 ::Method test_missing_end_marker_names_its_line
   -- A block that is not Rexx and has no end: the error named the line past
   -- the end of the file ("starting at line 206" of 205; Rony, 20/10)
-  Do
-    result = FencedCode("test.md", .Array~of("a", "", "```", "x", "", "y"))
-    self~fail("missing end: no error")
-    Return
-  Catch co = Syntax
-    what = co~additional~lastItem
-    self~assertTrue(what~pos("starting at line 3") > 0, what)
-  End
+  error = self~documentError(.Array~of("a", "", "```", "x", "", "y"))
+  self~assertEquals(3, error~line)
+  self~assertEquals("```", error~sourceLine)
 
 ::Method test_a_backtick_after_backticks_is_not_a_fence
   -- "- ```` ```rexx {source=f} ```` is ..." is inline code in a list item
@@ -285,17 +286,64 @@ Else
 
 ::Method test_bad_option_says_where
   -- "Invalid option 'bogus'" alone left the author searching (Rony, 18/10):
-  -- the message says the line of the block, the file and the fence.
+  -- the error says the file, the line of the block and the fence.
+  error = self~documentError(.resources~BadOptionLate)
+  self~assertEquals("Invalid option 'bogus'", error~message)
+  self~assertEquals("test.md", error~name)
+  self~assertEquals(3, error~line)
+  self~assertEquals(.Array~of("test.md:3: Invalid option 'bogus'", -
+    "    ```rexx {bogus=value}"), error~report)
+
+::Method test_bad_patch_says_where
+  -- A patch= that cannot be read stopped with a traceback, and said neither
+  -- the file nor the line (26/11/2026)
+  error = self~documentError(.Array~of("a", "", -
+    '```rexx {patch="element keyword notacolor"}', "Nop", "```"))
+  self~assertEquals("test.md:3: Invalid color 'notacolor' in patch=", -
+    error~description)
+  self~assertEquals('```rexx {patch="element keyword notacolor"}', -
+    error~sourceLine)
+
+::Method test_bad_mention_says_where
+  error = self~documentError(.Array~of("a", "", "```rexx", "Nop", "```", -
+    "", "See `Say`{.rexx bogus=1}."))
+  self~assertEquals("test.md:7: Invalid option 'bogus' in a mention", -
+    error~description)
+
+::Method test_bad_default_options
+  defaultOptions.         = 0
+  defaultOptions.default  = "bogus=1"
+  error = self~documentError(.Array~of("a"), defaultOptions.)
+  self~assertEquals("test.md: Invalid option 'bogus' in the default options", -
+    error~description)
+  self~assertEquals("", error~line)
+
+::Method test_document_error_class
+  error = .Rexx.Parser.DocumentError~new("Something is wrong")
+  self~assertEquals("Something is wrong", error~description)
+  self~assertEquals("Something is wrong", error~string)
+  self~assertEquals(.Array~of("Something is wrong"), error~report)
+  error = .Rexx.Parser.DocumentError~new("Wrong", 4)
+  self~assertEquals("line 4: Wrong", error~description)
+  self~assertSame(error, error~in("doc.md", 10))
+  self~assertEquals("doc.md:14: Wrong", error~description)
   Do
-    result = FencedCode("test.md", .resources~BadOptionLate)
-    self~fail("bad option: no error")
-    Return
-  Catch co = Syntax
-    what = co~additional~lastItem
-    self~assertTrue(what~pos("Invalid option 'bogus'") > 0, "bad option: names the option")
-    self~assertTrue(what~pos("at line 3 of test.md") > 0, "bad option: says the line and the file")
-    self~assertTrue(what~pos("'```rexx {bogus=value}'") > 0, "bad option: shows the fence")
+    error~throw
+    self~fail("throw: no condition")
+  Catch co = User Rexx.Parser.DocumentError
+    self~assertSame(error, co~additional)
+    self~assertEquals("doc.md:14: Wrong", co~description)
   End
+
+-- The Rexx.Parser.DocumentError that FencedCode throws for a document
+::Method documentError
+  Use Strict Arg source, defaultOptions. = 0
+  Do
+    result = FencedCode("test.md", source, "dark", defaultOptions.)
+  Catch co = User Rexx.Parser.DocumentError
+    Return co~additional
+  End
+  self~fail("no Rexx.Parser.DocumentError")
 
 ::Method test_dashed_option_names
   -- A dash is as good as a capital: start-from= is startFrom= (Rony, 18/10).

@@ -64,6 +64,7 @@
 /*                  and its colours; a style that is not found, and a style   */
 /*                  name with a dot; the ANSI width, with and without         */
 /*                  numbers; DOCBOOK whitespace with another class prefix     */
+/* 20261126    1.0  Every mistake in a style patch is a SYNTAX 88.900         */
 /*                                                                            */
 /******************************************************************************/
 
@@ -1339,15 +1340,15 @@ Else
   .StylePatch~of("Element boguscat red")
 
 ::Method test_stylepatch_error_bad_fg_color
-  self~expectSyntax(93.900)
+  self~expectSyntax(88.900)
   .StylePatch~of("Element keyword notacolor")
 
 ::Method test_stylepatch_error_bad_bg_color
-  self~expectSyntax(93.900)
+  self~expectSyntax(88.900)
   .StylePatch~of("Element keyword red:notacolor")
 
 ::Method test_stylepatch_error_bad_hex
-  self~expectSyntax(93.900)
+  self~expectSyntax(88.900)
   .StylePatch~of("Element keyword #zzzzzz")
 
 ::Method test_stylepatch_error_bad_name
@@ -1355,7 +1356,7 @@ Else
   .StylePatch~of("Name NONEXISTENT.THING bold")
 
 ::Method test_stylepatch_error_trailing_no
-  self~expectSyntax(93.900)
+  self~expectSyntax(88.900)
   .StylePatch~of("Element keyword no")
 
 /******************************************************************************/
