@@ -57,7 +57,8 @@
 /* 20261126    1.0  A mistake in the document is a Rexx.Parser.DocumentError  */
 /*                  (USER REXX.PARSER.DOCUMENTERROR): the tests of the        */
 /*                  errors catch it; new tests for a bad patch=, a mention,   */
-/*                  the default options, and the class itself                 */
+/*                  the default options, and the class itself; a style= that  */
+/*                  names no style                                            */
 /*                                                                            */
 /******************************************************************************/
 
@@ -317,6 +318,27 @@ Else
   self~assertEquals("test.md: Invalid option 'bogus' in the default options", -
     error~description)
   self~assertEquals("", error~line)
+
+::Method test_unknown_style_says_where
+  -- A style= that names no style: the page linked a sheet that did not
+  -- exist, and the block had no colours (26/11/2026)
+  error = self~documentError(.Array~of("a", "", "```rexx {style=no-such-style}", -
+    "Nop", "```"))
+  self~assertEquals(3, error~line)
+  self~assertTrue(error~message~startsWith("Style 'no-such-style' not found"), -
+    error~message)
+  error = self~documentError(.Array~of("a", "", "See `Nop`{.rexx style=no-such-style}."))
+  self~assertEquals(3, error~line)
+  self~assertTrue(error~message~endsWith("in a mention"), error~message)
+  defaultOptions.         = 0
+  defaultOptions.default  = "style=no-such-style"
+  error = self~documentError(.Array~of("a"), defaultOptions.)
+  self~assertTrue(error~message~endsWith("in the default options"), error~message)
+
+::Method test_a_known_style_is_taken
+  result = FencedCode("test.md", .Array~of("```rexx {style=light}", "Nop", "```"))
+  self~assertTrue(result~makeString("L", "0a"x)~pos("highlight-rexx-light") > 0, -
+    "style=light")
 
 ::Method test_document_error_class
   error = .Rexx.Parser.DocumentError~new("Something is wrong")
