@@ -1,0 +1,349 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2024-2026 Josep Maria Blasco. All rights reserved.           */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/******************************************************************************/
+/*                                                                            */
+/* PrintModule.testGroup - the print module (parser/modules/print.cls)        */
+/* ===================================================================        */
+/*                                                                            */
+/* This program is part of the Rexx Parser package                            */
+/* [See https://rexx.epbcn.com/rexx-parser/]                                  */
+/*                                                                            */
+/* Version history:                                                           */
+/*                                                                            */
+/* Date     Version Details                                                   */
+/* -------- ------- --------------------------------------------------------- */
+/* 20261125         First version (v455), with the rewrite of print.cls       */
+/* 20261126    1.0  Moved from the rexx-parser repository, with print.cls:    */
+/*                  Common Public License 1.0, and copyright also of the Rexx */
+/*                  Language Association (RFE #878); print.cls is found next  */
+/*                  to the parser.cls that is loaded; the indent of a clause  */
+/*                                                                            */
+/******************************************************************************/
+/*                                                                            */
+/* WHY THIS IS TESTED AT ALL                                                  */
+/*                                                                            */
+/* print.cls had no tests, and it fell behind the tree: PARSE, ITERATE and    */
+/* LEAVE failed, and many instructions printed wrong. The main test is a      */
+/* round trip: what print prints parses to the same elements as the source,   */
+/* and printing it again gives the same lines.                                */
+/*                                                                            */
+/******************************************************************************/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.PrintModule.testGroup)
+If group~isAutomatedTest Then
+  Return group
+Else
+  Return group~suite~execute~~print
+
+::Requires "ooTest.frm"
+::Requires "parser.cls"
+::Requires "parser/modules/print.cls"
+
+::Class PrintModule.testGroup Subclass ooTestCase Public
+
+/******************************************************************************/
+/* The round trip, over a program with every instruction and directive       */
+/******************************************************************************/
+
+::Method test_round_trip_of_every_instruction
+  self~roundTrip(self~corpus, "the corpus")
+
+::Method test_round_trip_of_this_module
+  self~roundTrip(self~fileLines( self~printModule ), "print.cls")
+
+::Method test_round_trip_of_this_file
+  Parse Source . . me
+  self~roundTrip(self~fileLines( me ), "PrintModule.testGroup")
+
+/******************************************************************************/
+/* The layout                                                                 */
+/******************************************************************************/
+
+::Method test_blocks_are_indented
+  source = .Array~of(                                                  -
+    "if a then say 1; else do; say 2; end",                            -
+    "select; when a then nop; otherwise say 3; end",                   -
+    "do forever; catch e = syntax; say 4; finally; say 5; end",        -
+    "loop label l i = 1 to 2; leave l; end"                            -
+  )
+  expected = .Array~of(                                                -
+    "IF A THEN",                                                       -
+    "  SAY 1",                                                         -
+    "ELSE",                                                            -
+    "  DO",                                                            -
+    "    SAY 2",                                                       -
+    "  END",                                                           -
+    "SELECT",                                                          -
+    "  WHEN A THEN",                                                   -
+    "    NOP",                                                         -
+    "  OTHERWISE",                                                     -
+    "    SAY 3",                                                       -
+    "END",                                                             -
+    "DO FOREVER",                                                      -
+    "CATCH E = SYNTAX",                                                -
+    "  SAY 4",                                                         -
+    "FINALLY",                                                         -
+    "  SAY 5",                                                         -
+    "END",                                                             -
+    "LOOP LABEL L I = 1 TO 2",                                         -
+    "  LEAVE L",                                                       -
+    "END"                                                              -
+  )
+  self~assertLines(expected, self~print(source))
+
+::Method test_directives_bodies_and_resources
+  source = .Array~of(                                                  -
+    "say 1",                                                           -
+    "::class c public",                                                -
+    "::method m",                                                      -
+    "  expose a",                                                      -
+    "::resource r end XX ; ignored",                                   -
+    "  Data, as it is",                                                -
+    "XX",                                                              -
+    "::routine f",                                                     -
+    "  return 2"                                                       -
+  )
+  expected = .Array~of(                                                -
+    "SAY 1",                                                           -
+    "::CLASS C PUBLIC",                                                -
+    "::METHOD M",                                                      -
+    "  EXPOSE A",                                                      -
+    "::RESOURCE R END XX",                                             -
+    "  Data, as it is",                                                -
+    "XX",                                                              -
+    "::ROUTINE F",                                                     -
+    "  RETURN 2"                                                       -
+  )
+  self~assertLines(expected, self~print(source))
+
+::Method test_labels
+  source = .Array~of( "a: b: say 1", '"Do Over": nop', "c:" )
+  self~assertLines(.Array~of( "A: B: SAY 1", '"Do Over": NOP', "C:" ), -
+    self~print(source))
+
+/******************************************************************************/
+/* The normalization of a line                                                */
+/******************************************************************************/
+
+::Method test_blanks_case_and_comments
+  source = .Array~of( 'x  =  a b||c"s"(d) /* c */ ,', "  + 1 -- end" )
+  self~assertEquals('X = A B||C"s"(D) + 1', self~instruction(source)~string)
+
+::Method test_a_comment_separates
+  -- Between keywords, a comment is a blank; in an abuttal, it is kept as
+  -- "/**/", or the two elements would be one ("1/**/05" is "105")
+  self~assertEquals("NUMERIC DIGITS 3", -
+    self~instruction( .Array~of("Numeric/**/Digits/**/3") )~string)
+  self~assertEquals("SAY 1/**/05", -
+    self~instruction( .Array~of("say 1/**irrelevant**/05") )~string)
+  self~assertEquals("PARSE VAR A X Y", -
+    self~instruction( .Array~of("Parse Var/**/a x y") )~string)
+
+::Method test_a_continuation_that_is_a_blank
+  source = .Array~of( 'x = "a" -', '  "b"' )
+  self~assertEquals('X = "a" "b"', self~instruction(source)~string)
+
+::Method test_a_final_comma_keeps_its_semicolon
+  -- At the end of a line, "," would be a continuation
+  source = .Array~of( "::method m", "use strict arg ,;" )
+  package = .Rexx.Parser~new("print", source)~package
+  instruction = package~directives[1]~body~instructions[1]
+  self~assertEquals("USE STRICT ARG ,;", instruction~string)
+
+::Method test_the_indent_of_a_clause
+  instruction = self~instruction( .Array~of("lab: Say  a   'b'c") )
+  self~assertEquals("LAB: SAY A 'b'C", instruction~string, "no indent")
+  self~assertEquals("    LAB: SAY A 'b'C", instruction~string(4), "indent 4")
+  self~assertEquals("A 'b'C", instruction~expression~string(4), -
+    "only a clause is indented")
+
+/******************************************************************************/
+/* Nodes that are not clauses                                                 */
+/******************************************************************************/
+
+::Method test_expressions_terms_and_templates
+  instruction = self~instruction( .Array~of("x = f(1, a + 2)") )
+  self~assertEquals("f(1, a + 2)"~upper, instruction~expression~string)
+  call = instruction~expression
+  self~assertEquals("1, A + 2", call~children[1]~string, "the arguments")
+  parse = self~instruction( .Array~of("Parse Var x a +3 b") )
+  self~assertEquals("A +3 B", parse~templates~string, "the template list")
+  self~assertEquals("+3", parse~templates[1][2]~string, "a prefixed template")
+
+::Method test_what_used_to_fail
+  -- Before v455: 34.1 (PARSE), 97.1 (ITERATE, LEAVE); and ADDRESS without
+  -- its command, ARG as "ARGTEMPLATELIST", DO without its repetition...
+  Do pair Over .Array~of(                                              -
+    .Array~of('Parse Upper Var x a +3 b', 'PARSE UPPER VAR X A +3 B'), -
+    .Array~of('Address SYSTEM "ls" With Output Stream (f)',           -
+              'ADDRESS SYSTEM "ls" WITH OUTPUT STREAM (F)'),          -
+    .Array~of('Arg a b', 'ARG A B'),                                   -
+    .Array~of('Call foo 1, 2', 'CALL FOO 1, 2'),                       -
+    .Array~of('a[1] = 4', 'A[1] = 4'),                                 -
+    .Array~of('Trace ?R', 'TRACE ?R'),                                 -
+    .Array~of('Raise Syntax 4.1 Array (1,2)',                          -
+              'RAISE SYNTAX 4.1 ARRAY (1,2)')                          -
+  )
+    self~assertEquals(pair[2], self~instruction( .Array~of(pair[1]) )~string)
+  End
+  lines = self~print( .Array~of("do 5; iterate; end", "loop l = 1; leave l; end") )
+  self~assertLines(.Array~of("DO 5", "  ITERATE", "END",          -
+    "LOOP L = 1", "  LEAVE L", "END"), lines)
+  lines = self~print( .Array~of("::class c subclass object inherit m public", -
+    "::options digits 20", "::requires 'x.cls'") )
+  self~assertLines(.Array~of("::CLASS C SUBCLASS OBJECT INHERIT M PUBLIC", -
+    "::OPTIONS DIGITS 20", "::REQUIRES 'x.cls'"), lines)
+
+/******************************************************************************/
+/* Helpers                                                                    */
+/******************************************************************************/
+
+::Method print
+  Use Strict Arg source
+  Return .Rexx.Parser~new("print", source)~package~makeArray
+
+::Method instruction
+  Use Strict Arg source
+  Return .Rexx.Parser~new("print", source)~package~prolog~body~instructions[1]
+
+::Method assertLines
+  Use Strict Arg expected, actual
+  self~assertEquals(expected~items, actual~items, "the number of lines")
+  Do i = 1 To Min(expected~items, actual~items)
+    self~assertEquals(expected[i], actual[i], "line" i)
+  End
+
+-- roundTrip -- Print, parse what was printed, and compare the elements;
+-- printing that again gives the same lines
+
+::Method roundTrip
+  Use Strict Arg source, what
+  original = .Rexx.Parser~new("print", source)
+  printed  = original~package~makeArray
+  again    = .Rexx.Parser~new("print", printed)
+  t1 = Tokens( original~firstElement )
+  t2 = Tokens( again~firstElement )
+  self~assertEquals(t1~items, t2~items, what": the number of elements")
+  Do i = 1 To Min(t1~items, t2~items)
+    If t1[i] \== t2[i] Then Do
+      self~assertEquals(t1[i], t2[i], what": element" i)
+      Leave
+    End
+  End
+  self~assertEquals(printed~makeString, again~package~makeArray~makeString, -
+    what": printed twice")
+
+::Method fileLines
+  Use Strict Arg file
+  s = .Stream~new(file)
+  lines = s~arrayIn
+  s~close
+  Return lines
+
+-- The print.cls that is loaded: in parser/modules/, next to parser.cls
+::Method printModule
+  sl = .File~separator
+  Return FileSpec("Location", .Rexx.Parser~package~name) || -
+    "parser"sl"modules"sl"print.cls"
+
+::Method corpus
+  Return .Array~of(                                                    -
+    'Address SYSTEM "ls"', 'Address', 'Address Value (e)',             -
+    'Address SYSTEM "ls" With Input Stream (i) Output Append Using (f)', -
+    'Address SYSTEM "ls" With Error Stem e.',                          -
+    'Arg a b', 'Call foo 1, 2', 'Call (x)', 'Call On Error Name h',    -
+    'Call Off Halt', 'Call ns:foo', 'Drop a (b)', 'Exit 1',            -
+    'If a Then Say 1; Else Say 2', 'Interpret "x"', 'Nop',             -
+    'Numeric Digits 10', 'Numeric Form Engineering', 'Numeric Fuzz 1', -
+    'Options "x"', 'Parse Upper Var x a +3 b =(p) . "," c',            -
+    'Parse Value y With c "," d', 'Parse Caseless Arg e',              -
+    'Parse Lower Pull f', 'Parse Source s', 'Parse Version v',         -
+    'Parse Linein l', 'Pull p', 'Push 1', 'Queue 2',                   -
+    'Raise Syntax 4.1 Array (1,2)',                                    -
+    'Raise User X Description (d) Return (r)', 'Return 1', 'Say "hi"', -
+    'Select; When a Then Nop; Otherwise Say 1; End',                   -
+    'Signal On Novalue Name n', 'Signal Off Error', 'Signal l',        -
+    'Signal Value (s)', 'Trace ?R', 'Trace Value (t)',                 -
+    'Use Arg q, r = (dv), ...', 'Use Strict Arg q', 'x = 1', 'x += 2', -
+    'a~b = 3', 'a[1] = 4', 'x = a b||c"s"(d) 1/**/05',                 -
+    'x = .array~of(1, 2)~makeString(, "-")', 'x = \a & (b | c) // 2', -
+    'Do i = 1 To 10 By 2 For 3 While a; Say i; End',                   -
+    'Do Until b; End', 'Do Counter c x Over y; End',                   -
+    'Loop Label L Forever; Leave L; End', 'Do 5; Iterate; End',        -
+    'Do Forever; Catch e = Syntax; Say 1; Finally; Say 2; End',        -
+    'Throw User X', 'n: Nop',                                          -
+    '::Attribute at Get Unguarded Private',                            -
+    '::Class C SubClass Object Inherit M Public Abstract',             -
+    '::Constant k 1', '::Method m Class Guarded Protected',            -
+    '  Expose a', '::Method m3', '  Use Local x y',                    -
+    '  Guard On When a > 1', '  Reply 1', '::Method m2',               -
+    '  Forward To (t) Class (c) Message (m) Arguments (a) Continue',   -
+    '::Options Digits 20 Trace R', '::Requires "x.cls"',               -
+    '::Resource res', 'abc', '::END', '::Routine r Public',            -
+    '  Procedure Expose a', '  Return 1',                              -
+    '::Annotate Routine r a "1" b -2', '::Annotate Class C x y'        -
+  )
+
+/******************************************************************************/
+/* Tokens -- The elements of a parse, as they are compared: what is not      */
+/* ignorable, with its source if it is a string; the blank and the abuttal   */
+/* operators are there; the ends of clause are not (the printed program has */
+/* a line for each clause).                                                  */
+/******************************************************************************/
+
+::Routine Tokens
+  Use Strict Arg element
+  tokens = .Array~new
+  Loop While element \== .Nil
+    Select
+      When element~isA(.Inserted.Semicolon)   Then Nop
+      When element < .EL.OP.BLANK             Then tokens~append("<blank>")
+      When element < .EL.OP.ABUTTAL           Then tokens~append("<abuttal>")
+      When element~isA(.Inserted.Element)     Then Nop
+      When element~isA(.WhiteSpace.Element)   Then Nop
+      When element~ignorable                  Then Nop
+      When element < .EL.END_OF_CLAUSE        Then Nop
+      When element~isA(.StringOrSymbol.Element), element~isAString Then
+        tokens~append(element~source)
+      Otherwise tokens~append(element~value)
+    End
+    element = element~next
+  End
+  Return tokens
