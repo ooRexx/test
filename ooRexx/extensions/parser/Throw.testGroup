@@ -63,6 +63,10 @@
 /* 20261121         test_description: the report says "running NAME line N",  */
 /*                  as ooRexx                                                 */
 /* 20261125         The cut of the tree API: the new names and types          */
+/* 20261127         RAISE and THROW ERROR/FAILURE with a signed number        */
+/*                  (feature request #892): test_signed_codes,                */
+/*                  test_signed_instruction; with an interpreter that does    */
+/*                  not take it yet, only the parser is checked               */
 /*                                                                            */
 /******************************************************************************/
 
@@ -270,6 +274,63 @@ Else
   self~assertEquals( .EL.TAKEN_CONSTANT, seen.U,           "USER u"      )
   self~assertEquals( .EL.SUBKEYWORD,     seen.DESCRIPTION, "DESCRIPTION" )
   self~assertEquals( .EL.SUBKEYWORD,     seen.ARRAY,       "ARRAY"       )
+
+/******************************************************************************/
+/* ERROR and FAILURE take a signed number, as CATCH does (feature request     */
+/* #892). With an interpreter that does not take it yet, only the parser is   */
+/* checked                                                                    */
+/******************************************************************************/
+
+::Method interpreterHasSignedCodes
+  Do
+    .Routine~new( "t", "throw error -3" )
+    Return .True
+  Catch co = Syntax
+    Return .False
+  End
+
+::Method signedOK
+  Use Strict Arg source
+  If self~interpreterHasSignedCodes Then self~throwOK( source )
+  Else self~parserOnly( source )
+
+::Method signedError
+  Use Strict Arg code, source
+  If self~interpreterHasSignedCodes Then self~throwError( code, source )
+  Else self~assertEquals( code, self~parse( source, , , .False ), -
+    self~label( source ) )
+
+::Method test_signed_codes
+  self~signedOK( "throw error -3" )
+  self~signedOK( "throw error +3" )
+  self~signedOK( "throw error - 3" )
+  self~signedOK( "throw failure -3.5 description 'd'" )
+  self~signedOK( "raise error -3" )
+  self~signedOK( "raise failure +12 return 1" )
+  self~signedOK( "throw error (-3)" )
+  self~signedError( 35.1, "throw error -x" )
+  self~signedError( 35.1, "throw error -'3'" )
+  self~signedError( 35.1, "throw error -(3)" )
+  self~signedError( 35.1, "throw error -" )
+  self~signedError( 35.1, "raise failure -.nil" )
+  self~signedError( 35.1, "throw syntax -3" )
+  self~signedError( 35.1, "raise syntax +4.1" )
+
+::Method test_signed_instruction
+  instruction = self~instructions( "throw error -3 description 'd'" )[1]
+  condition = instruction~condition
+  self~assertEquals( "ERROR", condition~name~value )
+  self~assertEquals( "-",     condition~sign~value )
+  self~assertEquals( "3",     condition~code~value )
+  self~assertEquals( .EL.OP.PREFIX.MINUS, condition~sign~category )
+  self~assertEquals( "'d'",   instruction~description~source )
+  condition = self~instructions( "raise failure +12" )[1]~condition
+  self~assertEquals( "+",     condition~sign~value )
+  self~assertEquals( .EL.OP.PREFIX.PLUS, condition~sign~category )
+  -- Without a sign, the condition has none, as before
+  condition = self~instructions( "throw error 3" )[1]~condition
+  self~assertTrue( condition~sign~isNil, "No sign" )
+  self~assertEquals( "3",     condition~code~value )
 
 /******************************************************************************/
 /* CMS and Executor have no THROW: it is a command there                      */

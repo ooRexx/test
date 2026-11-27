@@ -90,6 +90,52 @@ return testResult
 ::method test_no_return_exit_4
   self~assertSyntaxError(25.941, "throw propagate exit 1")
 
+-- ERROR and FAILURE take a signed number, as CATCH does: the code is written
+-- the same way where it is thrown and where it is caught (feature request #892)
+::method test_signed_error
+  do
+    throw error -3
+  catch co = error -3
+    r = co~rc
+  end
+  self~assertSame("-3", r)
+::method test_signed_failure
+  do
+    throw failure -3
+  catch co = failure -3
+    r = co~rc
+  end
+  self~assertSame("-3", r)
+::method test_signed_plus
+  do
+    throw error +3
+  catch co = error 3
+    r = co~rc
+  end
+  self~assertSame("3", r)
+::method test_signed_decimal
+  do
+    throw error -3.5
+  catch co = error
+    r = co~rc
+  end
+  self~assertSame("-3.5", r)
+::method test_signed_parenthesized_still
+  do
+    throw error (-3)
+  catch error -3
+    r = "caught"
+  end
+  self~assertSame("caught", r)
+::method test_signed_errors_1
+  self~assertSyntaxError(35.1, "throw error -x")
+::method test_signed_errors_2
+  self~assertSyntaxError(35.1, "throw error -'3'")
+::method test_signed_errors_3
+  self~assertSyntaxError(35.1, "throw error -(3)")
+::method test_signed_errors_4
+  self~assertSyntaxError(35.1, "throw syntax -3")
+
 -- THROW is a keyword instruction, but not a reserved word
 ::method test_not_reserved
   throw = 3
