@@ -683,7 +683,7 @@ return testResult
 
 ::method testError82
   self~expectSyntax(88.933)
-  .DateParser~parse("+13", "z")
+  .DateParser~parse("+16", "z")
 
 ::method testError83
   self~expectSyntax(88.933)
@@ -692,7 +692,7 @@ return testResult
 
 ::method testError84
   self~expectSyntax(88.933)
-  .DateParser~parse("+13", "zz")
+  .DateParser~parse("+16", "zz")
 
 ::method testError85
   self~expectSyntax(88.933)
@@ -748,3 +748,68 @@ return testResult
   self~expectSyntax(88.933)
   -- The weeknumber does not match the resolved date
   .DateParser~parse("20 2019/08/08", "ww yyyy/MM/dd")
+
+-- offsets above 12 hours, up to the 15 hours that .DateTime accepts (bug #2195)
+::method "TestOffsetAbove12"
+  self~assertSame(.DateTime~fromUtcIsoDate("2026-11-29T10:00:00.000000+13:00"), .DateParser~parse("2026-11-29T10:00:00.000000+13:00", .DateFormats~UTCISODate))
+  self~assertSame(.DateTime~fromUtcIsoDate("2026-11-29T10:00:00.000000+14:00"), .DateParser~parse("2026-11-29T10:00:00.000000+14:00", .DateFormats~UTCISODate))
+  self~assertSame(.DateTime~fromUtcIsoDate("2026-11-29T10:00:00.000000-15:00"), .DateParser~parse("2026-11-29T10:00:00.000000-15:00", .DateFormats~UTCISODate))
+  self~assertSame(.DateTime~fromUtcIsoDate("2026-11-29T10:00:00.000000+13:45"), .DateParser~parse("2026-11-29T10:00:00.000000+1345", "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz"))
+  self~assertSame(.DateTime~fromUtcIsoDate("2026-11-29T10:00:00.000000+13:00"), .DateParser~parse("2026-11-29T10:00:00.000000+13", "yyyy-MM-dd'T'HH:mm:ss.ffffffzz"))
+  self~assertSame(.DateTime~fromUtcIsoDate("2026-11-29T10:00:00.000000+14:00"), .DateParser~parse("2026-11-29T10:00:00.000000+14", "yyyy-MM-dd'T'HH:mm:ss.ffffffz"))
+  -- what DateFormatter writes can be parsed back
+  d = .DateTime~new(2026, 11, 29, 10, 0, 0, 0, 780)
+  self~assertSame(d, .DateParser~parse(.DateFormatter~format(d, .DateFormats~UTCISODate), .DateFormats~UTCISODate))
+
+-- a negative offset of less than one hour keeps its sign (bug #2195)
+::method "TestOffsetNegativeMinutes"
+  self~assertSame(-30, .DateParser~parse("2026-11-29T10:00:00.000000-00:30", .DateFormats~UTCISODate)~offset~totalMinutes)
+  self~assertSame(-30, .DateParser~parse("2026-11-29T10:00:00.000000-0030", "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz")~offset~totalMinutes)
+  self~assertSame(30, .DateParser~parse("2026-11-29T10:00:00.000000+00:30", .DateFormats~UTCISODate)~offset~totalMinutes)
+  self~assertSame(-90, .DateParser~parse("2026-11-29T10:00:00.000000-01:30", .DateFormats~UTCISODate)~offset~totalMinutes)
+  d = .DateTime~new(2026, 11, 29, 10, 0, 0, 0, -30)
+  self~assertSame(d, .DateParser~parse(.DateFormatter~format(d, .DateFormats~UTCISODate), .DateFormats~UTCISODate))
+
+-- "k" is not a pattern character, so it is a literal (bug #2195)
+::method "TestLiteralK"
+  self~assertSame(.DateTime~fromStandardDate("20261129"), .DateParser~parse("k-2026/11/29", "k-yyyy/MM/dd"))
+  self~assertSame(.DateTime~fromStandardDate("20261129"), .DateParser~parse("kk 2026/11/29", "kk yyyy/MM/dd"))
+
+-- week 53, in a year that has one (bug #2195)
+::method "TestWeek53"
+  self~assertSame(.DateTime~fromStandardDate("20261228"), .DateParser~parse("2026-W53-1", .DateFormats~WeekNumberDate))
+  self~assertSame(.DateTime~fromStandardDate("20210101"), .DateParser~parse("2020-W53-5", .DateFormats~WeekNumberDate))
+
+-- the error message shows the string being parsed (bug #2195)
+::method "TestErrorMessageShowsInput"
+  signal on syntax
+  -- 29/11/2026 is a Sunday
+  .DateParser~parse("Mon 29/11/2026", "DD dd/MM/yyyy")
+  self~fail("SYNTAX 88.933 not raised")
+syntax:
+  co = condition('o')
+  self~assertSame(88.933, co~code)
+  self~assertTrue(co~message~pos('"Mon 29/11/2026"') > 0, co~message)
+
+-- an offset above 15 hours (bug #2195)
+::method testError98
+  self~expectSyntax(88.933)
+  .DateParser~parse("2026-11-29T10:00:00.000000+15:30", .DateFormats~UTCISODate)
+
+::method testError99
+  self~expectSyntax(88.933)
+  .DateParser~parse("2026-11-29T10:00:00.000000-1501", "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz")
+
+-- a year alone is not a date (bug #2195)
+::method testError100
+  self~expectSyntax(88.933)
+  .DateParser~parse("2026", "yyyy")
+
+-- week 53 of a year with only 52 weeks (bug #2195)
+::method testError101
+  self~expectSyntax(88.933)
+  .DateParser~parse("2025-W53-1", .DateFormats~WeekNumberDate)
+
+::method testError102
+  self~expectSyntax(88.933)
+  .DateParser~parse("2025-W53", "yyyy-'W'ww")

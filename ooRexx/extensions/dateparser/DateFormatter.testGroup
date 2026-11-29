@@ -263,7 +263,7 @@ return testResult
   self~assertSame("1:24am", .DateFormatter~format(.DateTime~fromCivilTime("1:24am"), .Dateformats~CivilTime))
   self~assertSame("1:24pm", .DateFormatter~format(.DateTime~fromCivilTime("1:24pm"), .Dateformats~CivilTime))
   self~assertSame("13:24:00", .DateFormatter~format(.DateTime~fromNormalTime("13:24:00"), .Dateformats~NormalTime))
-  self~assertSame("1:24:00", .DateFormatter~format(.DateTime~fromNormalTime("01:24:00"), .Dateformats~NormalTime))
+  self~assertSame("01:24:00", .DateFormatter~format(.DateTime~fromNormalTime("01:24:00"), .Dateformats~NormalTime))
   self~assertSame("13:24:00.123456", .DateFormatter~format(.DateTime~fromLongTime("13:24:00.123456"), .Dateformats~LongTime))
   self~assertSame("01:24:00.123456", .DateFormatter~format(.DateTime~fromLongTime("01:24:00.123456"), .Dateformats~LongTime))
 
@@ -391,3 +391,36 @@ return testResult
 ::method testError16
   self~expectSyntax(88.932)
   .DateFormatter~format(.datetime~new, "yyyy-zzzzz")
+
+-- "H", 12-hour with a leading zero, at noon and midnight (bug #2195)
+::method "TestHourH"
+  self~assertSame("12:00 am", .DateFormatter~format(.DateTime~new(2026, 11, 29, 0, 0, 0), "H:mm tt"))
+  self~assertSame("01:00 am", .DateFormatter~format(.DateTime~new(2026, 11, 29, 1, 0, 0), "H:mm tt"))
+  self~assertSame("11:59 am", .DateFormatter~format(.DateTime~new(2026, 11, 29, 11, 59, 0), "H:mm tt"))
+  self~assertSame("12:00 pm", .DateFormatter~format(.DateTime~new(2026, 11, 29, 12, 0, 0), "H:mm tt"))
+  self~assertSame("12:59 pm", .DateFormatter~format(.DateTime~new(2026, 11, 29, 12, 59, 0), "H:mm tt"))
+  self~assertSame("01:00 pm", .DateFormatter~format(.DateTime~new(2026, 11, 29, 13, 0, 0), "H:mm tt"))
+  self~assertSame("11:59 pm", .DateFormatter~format(.DateTime~new(2026, 11, 29, 23, 59, 0), "H:mm tt"))
+  -- "h" and "H" only differ in the leading zero
+  loop h = 0 to 23
+    d = .DateTime~new(2026, 11, 29, h, 0, 0)
+    self~assertSame(.DateFormatter~format(d, "h")~right(2, '0'), .DateFormatter~format(d, "H"), "hour" h)
+  end
+
+-- NormalTime is the format of Time('N') (bug #2195)
+::method "TestNormalTimeIsTimeN"
+  loop h = 0 to 23
+    d = .DateTime~new(2026, 11, 29, h, 5, 3)
+    self~assertSame(d~normalTime, .DateFormatter~format(d, .DateFormats~NormalTime), "hour" h)
+  end
+
+-- "k" is not a pattern character, so it is a literal (bug #2195)
+::method "TestLiteralK"
+  self~assertSame("kk 2026", .DateFormatter~format(.DateTime~new(2026, 11, 29), "kk yyyy"))
+  self~assertSame("k2026", .DateFormatter~format(.DateTime~new(2026, 11, 29), "kyyyy"))
+
+-- offsets above 12 hours, and below one hour (bug #2195)
+::method "TestOffsets"
+  self~assertSame("+13:00", .DateFormatter~format(.DateTime~new(2026, 11, 29, 10, 0, 0, 0, 780), "zzzz"))
+  self~assertSame("-00:30", .DateFormatter~format(.DateTime~new(2026, 11, 29, 10, 0, 0, 0, -30), "zzzz"))
+  self~assertSame("-0030", .DateFormatter~format(.DateTime~new(2026, 11, 29, 10, 0, 0, 0, -30), "zzz"))
