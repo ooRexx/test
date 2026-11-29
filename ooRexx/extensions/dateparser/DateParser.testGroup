@@ -813,3 +813,18 @@ syntax:
 ::method testError102
   self~expectSyntax(88.933)
   .DateParser~parse("2025-W53", "yyyy-'W'ww")
+
+-- the whole string must match the template: text left over is an error
+::method testError103
+  self~expectSyntax(88.933)
+  .DateParser~parse("2026/11/29xyz", "yyyy/MM/dd")
+
+::method testError104
+  self~expectSyntax(88.933)
+  .DateParser~parse("29/11/2026 ", .DateFormats~LongEuropeanDate)
+
+::method testError105
+  self~expectSyntax(88.933)
+  -- the seconds are not in the template
+  .DateParser~parse("10:30:15", "HH:mm")
+
