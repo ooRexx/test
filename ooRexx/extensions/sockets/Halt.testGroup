@@ -1,0 +1,387 @@
+#!/usr/bin/env rexx
+/* HALT (Ctrl-C) while a call waits for the network: it stops waiting,
+   and the HALT reaches the caller's line, where a CATCH HALT clause of
+   the block around the call catches it, or SIGNAL ON HALT. Each test
+   halts a waiting activity with Message~halt, which is what Ctrl-C does
+   to every activity.                                                   */
+
+  parse source . . fileSpec
+  group = .TestGroup~new(fileSpec)
+  group~add(.Halt.testGroup)
+  if group~isAutomatedTest then return group
+  testResult = group~suite~execute~~print
+return testResult
+
+::requires 'ooTest.frm'
+::requires 'sockets.cls'
+::requires 'peer.cls'
+
+::class "Halt.testGroup" subclass ooTestCase public
+
+-- Starts what~run(args) in an activity, halts it once it is waiting, and
+-- returns what it returned ("HALT at <line>" when it trapped the HALT)
+-- and how long the HALT took to arrive.
+::method halted private
+  use arg waiter, method, arg1 = .nil, arg2 = .nil
+  msg = waiter~start(method, arg1, arg2)
+  call sysSleep 0.5                          -- it is waiting by now
+  self~assertFalse(msg~completed, "the call did not wait")
+  started = time("E")
+  msg~halt
+  do 100 while \msg~completed                -- 5 s at most
+    call sysSleep 0.05
+  end
+  took = time("E") - started
+  self~assertTrue(msg~completed, "the HALT did not stop the wait")
+  if \msg~completed then return .array~of("still waiting", took)
+  self~assertTrue(took < 2, "the HALT took" took "s")
+  return .array~of(msg~result, took)
+
+::method test_udp_receive
+  s = .UDPSocket~new(0, "127.0.0.1")
+  do
+    r = self~halted(.Waiter~new, "receive", s)
+    self~assertSame("HALT at" .Waiter~line("receive"), r[1])
+  finally
+    s~close
+  end
+
+::method test_udp_receive_with_signal_on_halt
+  s = .UDPSocket~new(0, "127.0.0.1")
+  do
+    r = self~halted(.Waiter~new, "receiveSignalOn", s)
+    self~assertSame("HALT at" .Waiter~line("receiveSignalOn"), r[1])
+  finally
+    s~close
+  end
+
+::method test_lineIn
+  srv = .ServerSocket~new(0, "127.0.0.1")
+  c = .nil; peer = .nil
+  do
+    c = .Socket~new("127.0.0.1", srv~localPort)
+    peer = srv~accept
+    r = self~halted(.Waiter~new, "lineIn", c)
+    self~assertSame("HALT at" .Waiter~line("lineIn"), r[1])
+    -- the socket goes on working: nothing that arrives later is lost
+    peer~lineOut("after the HALT")
+    c~readTimeout = 5
+    self~assertSame("after the HALT", c~lineIn)
+  finally
+    if peer \== .nil then peer~close
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_lineIn_with_a_readTimeout
+  srv = .ServerSocket~new(0, "127.0.0.1")
+  c = .nil; peer = .nil
+  do
+    c = .Socket~new("127.0.0.1", srv~localPort)
+    peer = srv~accept
+    c~readTimeout = 60
+    r = self~halted(.Waiter~new, "lineIn", c)
+    self~assertSame("HALT at" .Waiter~line("lineIn"), r[1])
+  finally
+    if peer \== .nil then peer~close
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_charIn_and_read
+  srv = .ServerSocket~new(0, "127.0.0.1")
+  c = .nil; peer = .nil
+  do
+    c = .Socket~new("127.0.0.1", srv~localPort)
+    peer = srv~accept
+    r = self~halted(.Waiter~new, "charIn", c)
+    self~assertSame("HALT at" .Waiter~line("charIn"), r[1])
+    r = self~halted(.Waiter~new, "read", c)
+    self~assertSame("HALT at" .Waiter~line("read"), r[1])
+  finally
+    if peer \== .nil then peer~close
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_accept
+  srv = .ServerSocket~new(0, "127.0.0.1")
+  c = .nil; peer = .nil
+  do
+    r = self~halted(.Waiter~new, "accept", srv)
+    self~assertSame("HALT at" .Waiter~line("accept"), r[1])
+    -- the server goes on accepting
+    srv~acceptTimeout = 5
+    c = .Socket~new("127.0.0.1", srv~localPort)
+    peer = srv~accept
+    self~assertTrue(peer~isA(.Socket))
+  finally
+    if peer \== .nil then peer~close
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_lineOut_to_a_peer_that_does_not_read
+  srv = .ServerSocket~new(0, "127.0.0.1")
+  c = .nil; peer = .nil
+  do
+    c = .Socket~new("127.0.0.1", srv~localPort)
+    peer = srv~accept                          -- never reads
+    r = self~halted(.Waiter~new, "flood", c)
+    self~assertSame("HALT at" .Waiter~line("flood"), r[1])
+  finally
+    if peer \== .nil then peer~close
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_lineOut_buffered_to_a_peer_that_does_not_read
+  srv = .ServerSocket~new(0, "127.0.0.1")
+  c = .nil; peer = .nil
+  do
+    c = .Socket~new("127.0.0.1", srv~localPort)
+    peer = srv~accept
+    c~bufferOutput = .true
+    r = self~halted(.Waiter~new, "flood", c)
+    self~assertSame("HALT at" .Waiter~line("flood"), r[1])
+  finally
+    if peer \== .nil then peer~close
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_tls_handshake_with_a_server_that_says_nothing
+  if \tlsAvailable() then do; say "  (no TLS here: test_tls_handshake_with_a_server_that_says_nothing checked nothing)"; return; end
+  srv = .ServerSocket~new(0, "127.0.0.1")    -- plain TCP: never answers the ClientHello
+  do
+    r = self~halted(.Waiter~new, "tls", "127.0.0.1", srv~localPort)
+    self~assertSame("HALT at" .Waiter~line("tls"), r[1])
+  finally
+    srv~close
+  end
+
+::method test_tls_lineIn
+  if \tlsAvailable() then do; say "  (no TLS here: test_tls_lineIn checked nothing)"; return; end
+  srv = .TLSServerSocket~new(0, serverOptions("server.p12"), "127.0.0.1")
+  c = .nil
+  do
+    helper = .Acceptor~new~start("acceptAndWait", srv)
+    c = .TLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(certFile("ca.pem")))
+    r = self~halted(.Waiter~new, "lineIn", c)
+    self~assertSame("HALT at" .Waiter~line("lineIn"), r[1])
+    c~close
+    helper~result
+  finally
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_dtls_handshake_with_a_server_that_says_nothing
+  if \dtlsAvailable() then do; say "  (no DTLS here: test_dtls_handshake_with_a_server_that_says_nothing checked nothing)"; return; end
+  u = .UDPSocket~new(0, "127.0.0.1")         -- takes the ClientHello, never answers
+  do
+    r = self~halted(.Waiter~new, "dtls", "127.0.0.1", u~localPort)
+    self~assertSame("HALT at" .Waiter~line("dtls"), r[1])
+  finally
+    u~close
+  end
+
+::method test_dtls_accept_and_receive
+  if \dtlsAvailable() then do; say "  (no DTLS here: test_dtls_accept_and_receive checked nothing)"; return; end
+  srv = .DTLSServerSocket~new(0, serverOptions("server.p12"), "127.0.0.1")
+  c = .nil
+  do
+    r = self~halted(.Waiter~new, "accept", srv)
+    self~assertSame("HALT at" .Waiter~line("accept"), r[1])
+    -- the server goes on: a client, and a receive halted on each side
+    helper = .Acceptor~new~start("dtlsAcceptAndWait", srv)
+    c = .DTLSSocket~new("localhost", srv~localPort, .TLSOptions~new~trust(certFile("ca.pem")), 10)
+    r = self~halted(.Waiter~new, "receive", c)
+    self~assertSame("HALT at" .Waiter~line("receive"), r[1])
+    c~send("bye")
+    self~assertSame("bye", helper~result)
+  finally
+    if c \== .nil then c~close
+    srv~close
+  end
+
+::method test_connect_that_hangs
+  -- 192.0.2.1 is TEST-NET-1 (RFC 5737): nothing answers there. Where the
+  -- system says at once that it cannot be reached, nothing is checked.
+  w = .Waiter~new
+  msg = w~start("connect", "192.0.2.1", 9)
+  call sysSleep 0.5
+  if msg~completed then do
+    say "  (192.0.2.1 is refused at once here:" msg~result"; test_connect_that_hangs checked nothing)"
+    return
+  end
+  msg~halt
+  do 100 while \msg~completed; call sysSleep 0.05; end
+  self~assertTrue(msg~completed, "the HALT did not stop the connect")
+  self~assertSame("HALT at" .Waiter~line("connect"), msg~result)
+
+::method test_untrapped_halt_ends_the_activity_with_error_4
+  s = .UDPSocket~new(0, "127.0.0.1")
+  do
+    msg = .Waiter~new~start("receiveUntrapped", s)
+    call sysSleep 0.5
+    msg~halt
+    do 100 while \msg~completed; call sysSleep 0.05; end
+    self~assertTrue(msg~hasError)
+    c = msg~errorCondition
+    self~assertSame("SYNTAX", c~condition)
+    self~assertSame(4.1, c~code)               -- "Program interrupted with HALT condition"
+    -- raised from sockets.cls (its "raise propagate"), with the caller's
+    -- line next in the traceback
+    tb = c~traceback~makeArray~makeString("L", "|")
+    self~assertTrue(tb~pos("raise propagate") > 0, tb)
+    self~assertTrue(tb~pos(.Waiter~line("receiveUntrapped") "*-* d = s~receive") > 0, tb)
+  finally
+    s~close
+  end
+
+
+-- Each method waits in one call, on the line after its "-- waits:" (the
+-- line number that the class method line finds), and catches the HALT.
+::class Waiter
+::method line class
+  use arg name
+  src = .context~package~source
+  inMethod = .false
+  do i = 1 to src~items
+    if src[i]~strip~caselessEquals("::method" name) then inMethod = .true
+    else if inMethod, src[i]~strip == "-- waits:" then return i + 1
+  end
+  return -1
+
+::method receive
+  use arg s
+  do
+    -- waits:
+    d = s~receive
+  catch halt
+    return "HALT at" sigl
+  end
+  return "received" d
+
+::method receiveUntrapped
+  use arg s
+  -- waits:
+  d = s~receive
+  return "received" d
+
+::method lineIn
+  use arg s
+  do
+    -- waits:
+    line = s~lineIn
+  catch halt
+    return "HALT at" sigl
+  end
+  return "line" line
+
+::method charIn
+  use arg s
+  do
+    -- waits:
+    c = s~charIn
+  catch halt
+    return "HALT at" sigl
+  end
+  return "char" c
+
+::method read
+  use arg s
+  do
+    -- waits:
+    data = s~read
+  catch halt
+    return "HALT at" sigl
+  end
+  return "read" data
+
+::method accept
+  use arg srv
+  do
+    -- waits:
+    c = srv~accept
+  catch halt
+    return "HALT at" sigl
+  end
+  return "accepted" c
+
+::method flood
+  use arg s
+  line = copies("x", 1000)
+  loop 1000000                               -- 1 GB: the buffers fill long before
+    -- waits:
+    s~lineOut(line)
+  catch halt
+    return "HALT at" sigl
+  end
+  return "all written?!"
+
+::method tls
+  use arg host, port
+  do
+    -- waits:
+    s = .TLSSocket~new(host, port, .TLSOptions~new)
+  catch halt
+    return "HALT at" sigl
+  end
+  return "connected?!"
+
+::method dtls
+  use arg host, port
+  do
+    -- waits:
+    s = .DTLSSocket~new(host, port, .TLSOptions~new)
+  catch halt
+    return "HALT at" sigl
+  end
+  return "connected?!"
+
+::method connect
+  use arg host, port
+  do
+    -- waits:
+    s = .Socket~new(host, port)
+  catch halt
+    return "HALT at" sigl
+  catch c = syntax
+    return c~message
+  end
+  return "connected?!"
+
+-- As receive, with the trap that programs written before CATCH use.
+::method receiveSignalOn
+  use arg s
+  signal on halt
+  -- waits:
+  d = s~receive
+  return "received" d
+halt: return "HALT at" sigl
+
+
+::class Acceptor
+::method dtlsAcceptAndWait
+  use arg srv
+  c = srv~accept
+  do
+    c~receiveTimeout = 20
+    return c~receive~data
+  finally
+    c~close
+  end
+
+::method acceptAndWait
+  use arg srv
+  c = srv~accept
+  do
+    c~readTimeout = 10
+    c~lineIn                                 -- makes the handshake, then waits
+  catch notready
+  finally
+    c~close
+  end
+  return 0
