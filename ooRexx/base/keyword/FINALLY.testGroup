@@ -2011,6 +2011,129 @@ return testResult
   self~assertSame("n=50 m=50 k=50 fin=50", output~lastItem)
 
 
+-- a message whose send fails is settled (error, completed, notified once)
+-- when its condition leaves through a FINALLY clause, as it is without one
+-- (bug #2198: it was never settled, and ~result waited for ever).  The
+-- clause is in the code that calls the sender as an internal routine
+::method test_message_error_through_finally
+  log = .array~new
+  m = .message~new(.FinallyTarget~new, "bad")
+  m~notify(.FinallyNotified~new(log))
+  seen = ""
+  do
+    call aroundSend
+  catch syntax
+    nop
+  end
+  self~assertSame("1 1", seen)
+  self~assertTrue(m~hasError)
+  self~assertTrue(m~completed)
+  self~assertSame("BAD 1", log~makeString("L", "|"))
+  self~assertSame(42.3, m~errorCondition~code)
+  return
+aroundSend:
+  do
+    call sendIt
+  finally
+    seen = m~hasError m~completed
+  end
+  return
+sendIt:
+  m~send
+  return
+
+-- a thrown condition other than SYNTAX settles the message the same way
+::method test_message_throw_through_finally
+  log = .array~new
+  m = .message~new(.FinallyTarget~new, "throwing")
+  m~notify(.FinallyNotified~new(log))
+  seen = ""
+  do
+    call aroundSend
+  catch user fin
+    nop
+  end
+  self~assertSame("1 1", seen)
+  self~assertTrue(m~hasError)
+  self~assertTrue(m~completed)
+  self~assertSame("THROWING 1", log~makeString("L", "|"))
+  return
+aroundSend:
+  do
+    call sendIt
+  finally
+    seen = m~hasError m~completed
+  end
+  return
+sendIt:
+  m~send
+  return
+
+-- the FINALLY clause of the sender itself sends another message: each one
+-- is notified once, with its own result
+::method test_message_error_finally_sends_another
+  log = .array~new
+  m = .message~new(.FinallyTarget~new, "bad")
+  m~notify(.FinallyNotified~new(log))
+  do
+    call finallySendsAnother m, log
+  catch syntax
+    nop
+  end
+  self~assertTrue(m~hasError)
+  self~assertSame("BAD 1|GOOD 0", log~makeString("L", "|"))
+
+-- the FINALLY clause sends the same message again, and it succeeds: the
+-- message keeps the second result, not the first error
+::method test_message_error_finally_resends
+  log = .array~new
+  m = .message~new(.FinallyTarget~new, "bad")
+  m~notify(.FinallyNotified~new(log))
+  do
+    call finallyResends m
+  catch syntax
+    nop
+  end
+  self~assertFalse(m~hasError)
+  self~assertSame("second", m~result)
+  self~assertSame("BAD 1|BAD 0", log~makeString("L", "|"))
+
+::routine finallySendsAnother
+  use arg m, log
+  do
+    m~send
+  finally
+    m2 = .message~new(.FinallyTarget~new, "good")
+    m2~notify(.FinallyNotified~new(log))
+    m2~send
+  end
+::routine finallyResends
+  use arg m
+  do
+    m~send
+  finally
+    m~send(.FinallyTarget2~new)
+  end
+
+::class FinallyTarget
+::method bad
+  x = 1 / 0
+::method throwing
+  throw user fin
+::method good
+  return "ok"
+::class FinallyTarget2
+::method bad
+  return "second"
+::class FinallyNotified inherit MessageNotification
+::method init
+  expose log
+  use arg log
+::method messageComplete
+  expose log
+  use arg m
+  log~append(m~messageName m~hasError)
+
 ::routine raiseErrorRc
   use arg rc
   raise error (rc)
