@@ -975,6 +975,59 @@ return testResult
   self~assertTrue(output~hasItem("an Object"), "rexx ended with rc" theRC)
   self~assertSame("Error 42.3:", output~lastItem~subword(1, 2))
 
+-- ~result raises a copy of the condition object that ~errorCondition
+-- answers: raising it again and trapping it changed POSITION, PROGRAM and
+-- PACKAGE and added INSTRUCTION in the stored object itself.
+::method test_result_keeps_errorCondition
+  self~disableTraceOutput
+
+  m = .message~new(.StartTester~new, 'errorReturn')
+  m~start
+  m~wait
+  self~assertTrue(m~hasError)
+
+  stored = m~errorCondition
+  position = stored~position
+  program = stored~program
+  self~assertFalse(stored~hasIndex("INSTRUCTION"))
+
+  -- trapped in the routine that sends RESULT, and again
+  do 2
+    trapped = trapResult(m, .true)
+    self~assertSame("SIGNAL", trapped~instruction)
+    self~assertSame(42.3, trapped~code)
+    self~assertTrue(m~errorCondition~identityHash == stored~identityHash)
+    self~assertSame(position, stored~position)
+    self~assertSame(program, stored~program)
+    self~assertFalse(stored~hasIndex("INSTRUCTION"))
+  end
+
+  -- not trapped there: it goes on to the caller
+  signal on syntax
+  call trapResult m, .false
+  self~fail("RESULT did not raise the error")
+syntax:
+  trapped = condition("O")
+  self~assertSame(42.3, trapped~code)
+  self~assertSame(position, stored~position)
+  self~assertSame(program, stored~program)
+  self~assertFalse(stored~hasIndex("INSTRUCTION"))
+
+  -- a change made by Rexx code in the stored condition still reaches
+  -- what RESULT raises
+  stored~description = "changed"
+  trapped = trapResult(m, .true)
+  self~assertSame("changed", trapped~description)
+
+
+-- send RESULT to a message object, with or without a trap for the error
+::routine trapResult
+  use arg m, trap
+  if trap then signal on syntax
+  m~result
+  return .nil
+syntax:
+  return condition("O")
 
 ::class nixinoxi     -- has info method, but class is on its own
 ::method clzInfo class
@@ -1027,6 +1080,9 @@ return testResult
   -- 2 seconds should be long enough
   call syssleep 2
 
+  return 1/0   -- cause an execution error
+
+::method errorReturn
   return 1/0   -- cause an execution error
 
 ::method delayHaltReturn
