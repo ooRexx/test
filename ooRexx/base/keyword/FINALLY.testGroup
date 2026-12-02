@@ -647,6 +647,98 @@ return testResult
       out = out 'raising'
     end
 
+-- a HALT or NOMETHOD condition that the caller does not trap is an error,
+-- raised with the blocks still active: CATCH SYNTAX catches it, and the
+-- FINALLY clauses run in their order.  (The code is in methods of its own:
+-- ooTest traps ANY around a test method.)
+::method test_raise_halt_catch_syntax
+  self~assertEquals(' catch 4.1 finally', self~raiseHaltCatchSyntax)
+
+::method raiseHaltCatchSyntax
+  out = ''
+  do
+    raise halt
+  catch c = syntax
+    out = out 'catch' c~code
+  finally
+    out = out 'finally'
+  end
+  return out
+
+::method test_internal_routine_raise_nomethod
+  self~assertEquals(' raising inner catch 97.5 top', self~internalRaiseNoMethod)
+
+::method internalRaiseNoMethod
+  out = ''
+  do
+    do
+      call raisingNoMethod
+      out = out 'no'
+    finally
+      out = out 'inner'
+    end
+  catch c = syntax
+    out = out 'catch' c~code
+  finally
+    out = out 'top'
+  end
+  return out
+  raisingNoMethod:
+    do
+      raise nomethod
+    finally
+      out = out 'raising'
+    end
+
+-- the traceback has the line of the RAISE, and its position
+::method test_internal_routine_raise_halt_traceback
+  parse value self~internalRaiseHaltTraceback with position '0a'x callLine '0a'x raiseLine
+  self~assertTrue(callLine~endsWith('*-*' || ' '~copies(5) || 'call raisingHalt'), callLine)
+  self~assertTrue(raiseLine~endsWith('*-*' || ' '~copies(7) || 'raise halt'), raiseLine)
+  self~assertEquals(raiseLine~word(1), position)
+
+::method internalRaiseHaltTraceback
+  callLine = ''
+  raiseLine = ''
+  position = 0
+  do
+    do
+      call raisingHalt
+    finally
+      nop
+    end
+  catch c = syntax
+    position = c~position
+    do line over c~traceback
+      if line~pos('call raisingHalt') > 0 then callLine = line
+      if line~pos('raise' 'halt') > 0 then raiseLine = line
+    end
+  end
+  return position || '0a'x || callLine || '0a'x || raiseLine
+  raisingHalt:
+    raise halt
+
+-- when the caller traps the condition, nothing changes: the FINALLY
+-- clause runs first, and there is no error for CATCH SYNTAX to catch
+::method test_raise_halt_trapped_by_caller
+  log = .array~new
+  do
+    self~raisesHalt(log)
+  catch halt
+    log~append('caller')
+  end
+  self~assertEquals('finally caller', log~makeString(, ' '))
+
+::method raisesHalt
+  use arg log
+  do
+    raise halt
+  catch syntax
+    log~append('syntax')
+  finally
+    log~append('finally')
+  end
+
 -- a condition other than SYNTAX, raised in an internal routine
 ::method test_internal_routine_novalue
   out = ''
