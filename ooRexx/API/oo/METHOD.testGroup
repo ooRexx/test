@@ -1836,17 +1836,18 @@ caught:
     self~assertFalse(report[6], sources[i])
   end
 
--- RAISE allows any object as DESCRIPTION and ADDITIONAL: they are given only
--- when they are a string and an array
+-- RAISE allows any object as ADDITIONAL: it is given only when it is an
+-- array.  DESCRIPTION is the string value of its expression (bug #2199; it
+-- was the object, and was not given unless it was a String)
 ::method TestDecodeCondition03
   tester = .METHODTester~new
   report = tester~TestDecodeCondition(conditionOf("raise user boom array (1, 2)"))
   self~assertTrue(report[5]~isA(.array))
   self~assertEquals(2, report[5]~items)
   report = tester~TestDecodeCondition(conditionOf("raise user boom description (2 + 3)"))
-  self~assertSame(.nil, report[4])
+  self~assertSame("5", report[4])
   report = tester~TestDecodeCondition(conditionOf("raise user boom description (.array~of(1))"))
-  self~assertSame(.nil, report[4])
+  self~assertSame("1", report[4])
 
 -- unchanged: a SYNTAX condition
 ::method TestDecodeCondition04

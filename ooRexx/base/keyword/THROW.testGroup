@@ -637,6 +637,23 @@ trapped:
   self~assertSame("replied", output[1])
   self~assertTrue(output~hasItem("Error 4.901:  Program interrupted with USER LATER condition: after reply."), output~makeString)
 
+-- a number as the description is said by 4.901 as well: DESCRIPTION is the
+-- character string value of its expression (bug #2199: 12 and (1+2) gave
+-- 4.1, without it)
+::method test_uncaught_description_number
+  output = self~runChild("throw_uncaught_num.tmp.rex", .array~of("throw user nobody description 12"))
+  self~assertSame("Error 4.901:  Program interrupted with USER NOBODY condition: 12.", output~lastItem, output~makeString)
+  output = self~runChild("throw_uncaught_expr.tmp.rex", .array~of("throw user nobody description (1+2)"))
+  self~assertSame("Error 4.901:  Program interrupted with USER NOBODY condition: 3.", output~lastItem, output~makeString)
+
+::method test_description_string_value
+  do
+    throw user x description (1+2)
+  catch c = user x
+    self~assertTrue(c~description~isA(.String), c~description~class~id)
+    self~assertSame("3", c~description)
+  end
+
 -- THROW typed at an interactive trace pause: a condition other than SYNTAX
 -- is shown at the pause as the 4.1 or 4.901 error it would become uncaught,
 -- as a SYNTAX error is, and the program goes on (it was a SIGSEGV)

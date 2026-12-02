@@ -617,6 +617,30 @@ trapped:
   self~assertSame("Error 42.3:", output~lastItem~subword(1, 2))
 
 
+-- DESCRIPTION is the character string value of its expression: a number
+-- kept internally as a number, or another object, gives a String
+-- (bug #2199: the object itself was stored)
+::method test_description_string_value
+  self~assertSame("12", self~raisedDescription(12))
+  self~assertSame("3", self~raisedDescription(1+2))
+  self~assertSame("3.5", self~raisedDescription(3.5))
+  self~assertSame("a" || .endOfLine || "b", self~raisedDescription(.array~of('a', 'b')))
+
+-- has USER X raised with the value as DESCRIPTION (RAISE raises it in the
+-- caller), and returns what
+-- CONDITION('D') and the DESCRIPTION entry give, which must be the same
+-- String
+::method raisedDescription
+  use arg value
+  signal on user x name trapped
+  call raiseDescription value
+  self~fail("not raised")
+trapped:
+  co = condition("O")
+  self~assertTrue(co~description~isA(.String), co~description~class~id)
+  self~assertSame(co~description, condition("D"))
+  return condition("D")
+
 ::class ArrayStream subclass Array inherit Stream
 ::method init
   expose line
@@ -721,6 +745,10 @@ handler:
 
 ::routine raiseNoValue
   raise user nothing
+
+::routine raiseDescription
+  use arg value
+  raise user x description (value)
 
 -- an object whose STRING method returns .nil: requestString gives .nil
 ::class RaiseNilString

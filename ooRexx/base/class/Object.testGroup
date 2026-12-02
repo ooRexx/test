@@ -144,6 +144,18 @@ return testResult
   self~expectSyntax(97.1)
   "abc"~sendWith('substrxxxxxx',(1,2))
 
+-- a number is a string as a message name, even when it is kept internally
+-- as a number (bug #2199: it gave 93.946)
+::method test_send_number_name
+  o = .numberNamed~new
+  self~assertSame("twelve", o~send(12))
+  self~assertSame("twelve", o~send(1+11))
+  self~assertSame("twelve", o~sendWith(12, .array~new))
+  self~assertSame("twelve", .message~new(o, 12)~send)
+  self~assertSame("twelve", o~start(12)~result)
+  self~assertSame("one and a half", o~send(1.5))
+  self~assertSame("one and a half", o~send(3/2))
+
 ::method test_send_override
   obj = .sendTester~new
   -- non-array version of the test, just as a baseline
@@ -1454,6 +1466,13 @@ return testResult
   self~expectSyntax(93.957) -- "Target object "a MIXIN2" is not a subclass of the message override scope (The NIXINOXI class)."
   o~startWith( ("info",.nixinoxi),(1,2) )~result
 
+
+-- methods named by numbers, for test_send_number_name
+::class numberNamed
+::method "12"
+  return "twelve"
+::method "1.5"
+  return "one and a half"
 
 ::class nixinoxi     -- has info method, but class is on its own
 ::method info
