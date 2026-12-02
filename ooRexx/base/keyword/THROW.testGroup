@@ -637,6 +637,41 @@ trapped:
   self~assertSame("replied", output[1])
   self~assertTrue(output~hasItem("Error 4.901:  Program interrupted with USER LATER condition: after reply."), output~makeString)
 
+-- THROW typed at an interactive trace pause: a condition other than SYNTAX
+-- is shown at the pause as the 4.1 or 4.901 error it would become uncaught,
+-- as a SYNTAX error is, and the program goes on (it was a SIGSEGV)
+::method test_trace_pause
+  output = self~runAtTracePause("throw_pause.tmp", "throw user boom")
+  self~assertTrue(output~hasItem("+++ Interactive trace.  Error 4.1:  Program interrupted with USER BOOM condition."), output~makeString)
+  self~assertTrue(output~hasItem("r=[paused]"), output~makeString)
+
+::method test_trace_pause_description
+  output = self~runAtTracePause("throw_pause_desc.tmp", "throw user boom description 'at the pause'")
+  self~assertTrue(output~hasItem("+++ Interactive trace.  Error 4.901:  Program interrupted with USER BOOM condition: at the pause."), output~makeString)
+  self~assertTrue(output~hasItem("r=[paused]"), output~makeString)
+
+-- a block typed at the pause catches it, as anywhere else
+::method test_trace_pause_caught
+  output = self~runAtTracePause("throw_pause_caught.tmp", "do; throw user boom; catch user boom; say 'caught'; end")
+  self~assertTrue(output~hasItem("caught"), output~makeString)
+  self~assertSame(0, output~makeString~pos("Error 4"), output~makeString)
+  self~assertTrue(output~hasItem("r=[paused]"), output~makeString)
+
+::method runAtTracePause
+  use strict arg name, typed
+  source = .array~of( -
+    "r = 'start'", -
+    "trace ?r", -
+    "r = 'paused'", -
+    "trace off", -
+    "say 'r=['r']'")
+  program = .TemporaryTestFile~new(self, name".rex")~create(source)
+  input = .TemporaryTestFile~new(self, name".txt")~create(.array~of(typed, "trace off"))
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName "<" input~quotedName "2>&1", output)
+  self~assertSame(0, theRC, "rexx ended with rc" theRC":" output~makeString)
+  return output
+
 ::method runChild
   use strict arg name, source
   program = .TemporaryTestFile~new(self, name)~create(source)
