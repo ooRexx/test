@@ -469,8 +469,154 @@ return testResult
 
 /* ---- option ------------------------------------------------------------- */
 
--- The names: strings in alphabetical order, with those every system has;
--- and each can be read, or the system says why not (48.900, never 88.900).
+-- allOptions: the names option knows, the same on every system.
+::method allNames private
+  return "IPV6_TCLASS IPV6_V6ONLY IP_TOS IP_TTL SO_BROADCAST SO_DEBUG SO_DONTROUTE SO_ERROR SO_KEEPALIVE SO_LINGER"  -
+         "SO_OOBINLINE SO_RCVBUF SO_RCVLOWAT SO_RCVTIMEO SO_REUSEADDR SO_REUSEPORT SO_SNDBUF SO_SNDLOWAT SO_SNDTIMEO" -
+         "SO_TYPE SO_USELOOPBACK TCP_KEEPCNT TCP_KEEPIDLE TCP_KEEPINTVL TCP_NODELAY"
+
+::method test_allOptions
+  self~assertSame(self~allNames, oo:Socket~allOptions~makeString("L", " "))
+  self~assertSame(self~allNames, oo:TLSSocket~allOptions~makeString("L", " "))
+  do name over oo:Socket~options
+    self~assertTrue(self~allNames~wordPos(name) > 0, name "is in options and not in allOptions")
+  end
+  lacks = oo:Socket~allOptions~difference(oo:Socket~options)
+  if lacks~items > 0 then say "  (options that do not work on this system:" lacks~makeString("L", " ")")"
+
+-- A name of allOptions is never the program's mistake: where the system
+-- has no such option, or not for this socket, reading it is 48.900, with
+-- the name; a value of the wrong kind is 88.900 everywhere.
+::method test_option_this_system_lacks
+  p = .Pair~new
+  srv = .nil; u = .nil
+  do
+    srv = oo:ServerSocket~new(0, "127.0.0.1")
+    u = oo:UDPSocket~new(0, "127.0.0.1")
+    works = oo:Socket~options
+    do o over .array~of(p~mine, srv, u)
+      do name over oo:Socket~allOptions
+        c = .nil
+        do
+          value = o~option(name)
+        catch c = syntax
+        end
+        if c == .nil then self~assertTrue(value~isA(.String), o~string name)
+        else do
+          self~assertSame(48.900, c~code, o~string name":" c~additional[1])
+          self~assertTrue(c~additional[1]~pos("error:" name": ") > 0, c~additional[1])
+          self~assertSame("SOCKET", c~additional[5])
+        end
+        if \works~hasItem(name), c == .nil then self~fail(o~string name "is not in .Socket~options, and was read")
+        if name~startsWith("SO_"), "SO_ERROR SO_TYPE SO_LINGER SO_RCVTIMEO SO_SNDTIMEO"~wordPos(name) == 0 then do
+          c = .nil
+          do
+            o~option(name, "much")
+          catch c = syntax
+          end
+          if c == .nil then self~fail(o~string name "took 'much'")
+          self~assertSame(88.900, c~code, o~string name)
+        end
+      end
+    end
+    -- what the headers of this system do not have at all
+    c = .nil
+    do
+      p~mine~option("SO_USELOOPBACK")
+    catch c = syntax
+    end
+    if c \== .nil, c~additional[1]~pos("not supported on this system") > 0 then do
+      self~assertTrue(c~additional[1]~startsWith("Socket error: SO_USELOOPBACK: not supported on this system (127.0.0.1, port"), c~additional[1])
+      self~assertSame("ENOPROTOOPT", c~additional[2])
+      self~assertTrue(c~additional[3] > 0, c~additional[3])
+      c = .nil
+      do
+        p~mine~option("SO_USELOOPBACK", 1)
+      catch c = syntax
+      end
+      if c == .nil then self~fail("SO_USELOOPBACK was set")
+      self~assertSame(48.900, c~code)
+      self~assertSame("ENOPROTOOPT", c~additional[2])
+    end
+  finally
+    if u \== .nil then u~close
+    if srv \== .nil then srv~close
+    p~close
+  end
+
+-- option without arguments: a StringTable of every name but SO_ERROR, the
+-- same on every system and for every socket; .nil where there is no such
+-- option here; an attribute's name has the attribute's value.
+::method test_option_without_arguments
+  p = .Pair~new
+  srv = .nil; u = .nil
+  do
+    srv = oo:ServerSocket~new(0, "127.0.0.1")
+    u = oo:UDPSocket~new(0, "127.0.0.1")
+    s = p~mine
+    s~linger = 5
+    s~readTimeout = 1.5
+    works = oo:Socket~options
+    expected = self~allNames~changeStr("SO_ERROR ", "")
+    do o over .array~of(s, srv, u)
+      all = o~option
+      self~assertTrue(all~isA(.StringTable), o~string)
+      self~assertSame(expected, all~allIndexes~sort~makeString("L", " "), o~string)
+      do name over all~allIndexes
+        value = all[name]
+        if \works~hasItem(name) then self~assertSame(.nil, value, o~string name)
+        if value \== .nil then self~assertSame(o~option(name), value, o~string name)
+        else do
+          c = .nil
+          do
+            o~option(name)
+          catch c = syntax
+          end
+          if c == .nil then self~fail(o~string name "is .nil, and can be read")
+          self~assertSame(48.900, c~code, o~string name)
+        end
+      end
+    end
+    all = s~option
+    self~assertSame("STREAM", all~so_type)
+    self~assertSame("1 5", all["SO_LINGER"])
+    self~assertSame(1500, all["SO_RCVTIMEO"])
+    self~assertSame(s~receiveBufferSize, all~so_rcvbuf)
+    self~assertSame(0, all["TCP_NODELAY"])
+    self~assertSame("DGRAM", u~option~so_type)
+    self~assertSame(.nil, u~option["TCP_NODELAY"])
+    self~assertSame("0 0", srv~option["SO_LINGER"])
+    -- a closed socket: the names that are attributes, as the attributes
+    -- are then; .nil for the others
+    s~keepAliveIdle = 60
+    do o over .array~of(s, srv, u)
+      o~close
+      all = o~option
+      self~assertSame(expected, all~allIndexes~sort~makeString("L", " "), o~string)
+      self~assertSame(0, all["SO_RCVBUF"], o~string)
+      self~assertSame(0, all["SO_SNDBUF"], o~string)
+      self~assertSame(.nil, all["SO_TYPE"], o~string)
+      self~assertSame(.nil, all["SO_DEBUG"], o~string)
+      self~assertSame(.nil, all["IP_TTL"], o~string)
+    end
+    all = s~option
+    self~assertSame("1 5", all["SO_LINGER"])
+    self~assertSame(1500, all["SO_RCVTIMEO"])
+    self~assertSame(0, all["SO_KEEPALIVE"])
+    self~assertSame(0, all["TCP_NODELAY"])
+    self~assertSame(60, all["TCP_KEEPIDLE"])
+    self~assertSame(.nil, all["TCP_KEEPCNT"])
+    self~assertSame(0, u~option["SO_BROADCAST"])
+    self~assertSame(.nil, srv~option["SO_KEEPALIVE"])
+  finally
+    if u \== .nil then u~close
+    if srv \== .nil then srv~close
+    p~close
+  end
+
+-- The names that work here: strings in alphabetical order, with those every
+-- system has; and each can be read, or the system says why not for this
+-- socket (48.900, never 88.900).
 ::method test_options
   names = oo:Socket~options
   self~assertTrue(names~isA(.Array))
@@ -603,12 +749,6 @@ return testResult
     end
     self~assertSame(0, s~option("SO_KEEPALIVE"))
     self~assertSame(.nil, s~linger)
-    c = .nil
-    do
-      s~option
-    catch c = syntax
-    end
-    if c == .nil then self~fail("option without a name was taken")
   finally
     p~close
   end
@@ -635,18 +775,36 @@ return testResult
 
     s = p~mine
     s~close
-    do args over .array~of(.array~of("SO_KEEPALIVE"), .array~of("SO_KEEPALIVE", 1))
+    do args over .array~of(.array~of("SO_DEBUG"), .array~of("SO_DEBUG", 1), .array~of("SO_TYPE"),  -
+                           .array~of("SO_KEEPALIVE", 1), .array~of("TCP_NODELAY", 1), .array~of("SO_RCVBUF", 40000))
       c = .nil
       do
         s~sendWith("option", args)
       catch c = syntax
       end
-      if c == .nil then self~fail("option on a closed socket raised nothing")
-      self~assertSame(48.900, c~code)
-      self~assertTrue(c~additional[1]~startsWith("Socket error: SO_KEEPALIVE: socket is closed (127.0.0.1, port"), c~additional[1])
+      if c == .nil then self~fail("option("args~makeString("L", ", ")") on a closed socket raised nothing")
+      self~assertSame(48.900, c~code, args[1])
+      self~assertTrue(c~additional[1]~pos("socket is closed (127.0.0.1, port") > 0, c~additional[1])
       self~assertTrue(c~additional[2] == "EBADF" | c~additional[2] == "ENOTSOCK", c~additional[2])   -- Windows: ENOTSOCK
     end
+    -- read, a name that is an attribute is what the attribute is then
+    self~assertSame(0, s~option("SO_KEEPALIVE"))
+    self~assertSame(0, s~option("TCP_NODELAY"))
+    self~assertSame(0, s~option("SO_RCVBUF"))
+    self~assertSame(0, s~option("so_sndbuf"))
+    self~assertSame(.nil, s~option("TCP_KEEPIDLE"))
+    self~assertSame("0 0", s~option("SO_LINGER"))
     self~assertSame("UNKNOWN", s~state)
+    u~close
+    self~assertSame(0, u~option("SO_RCVBUF"))
+    self~assertSame(0, u~option("SO_BROADCAST"))
+    c = .nil
+    do
+      u~option("SO_TYPE")
+    catch c = syntax
+    end
+    if c == .nil then self~fail("SO_TYPE of a closed UDPSocket was read")
+    self~assertSame(48.900, c~code)
   finally
     p~close
     u~close
