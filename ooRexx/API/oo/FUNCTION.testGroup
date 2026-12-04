@@ -2005,7 +2005,7 @@ trapped:
     call TestThrow "NOTREADY", 1
     self~fail("no error")
   catch c = syntax
-    self~assertSame(93.900, c~code)
+    self~assertSame(93.981, c~code)
     self~assertFalse(c~thrown)
   end
 

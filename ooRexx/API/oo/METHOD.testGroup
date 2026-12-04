@@ -3954,27 +3954,28 @@ throw_callOn:
   self~assertSame("Error 4.901:  Program interrupted with USER NOBODY condition: from native code.", output~lastItem, output~makeString)
   self~assertFalse(theRC = 0)
 
--- bad arguments: a 93.900 error in the native method, raised as an error,
+-- bad arguments: an error 93 in the native method, raised as an error,
 -- not thrown
 ::method TestThrow06
   tester = .METHODTester~new
+  names = 'one of ERROR, FAILURE, HALT, LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE, SYNTAX, or USER followed by a condition name'
   cases = .array~of( -
-    .array~of(.array~of(), 'Throw needs a condition name.'), -
-    .array~of(.array~of("ANY"), 'Throw cannot throw a condition named "ANY".'), -
-    .array~of(.array~of("user"), 'Throw needs USER and one user condition name.'), -
-    .array~of(.array~of("USER A B"), 'Throw needs USER and one user condition name.'), -
-    .array~of(.array~of("ERROR"), 'Throw needs an RC for an ERROR, FAILURE or SYNTAX condition.'), -
-    .array~of(.array~of("SYNTAX"), 'Throw needs an RC for an ERROR, FAILURE or SYNTAX condition.'), -
-    .array~of(.array~of("USER X", 5), 'Throw takes an RC only for an ERROR, FAILURE or SYNTAX condition.'), -
-    .array~of(.array~of("HALT", , .array~new), 'the Throw description must be a String.'))
+    .array~of(.array~of(), 93.979, 'Throw condition name must be' names'; found "".'), -
+    .array~of(.array~of("ANY"), 93.979, 'Throw condition name must be' names'; found "ANY".'), -
+    .array~of(.array~of("user"), 93.979, 'Throw condition name must be' names'; found "user".'), -
+    .array~of(.array~of("USER A B"), 93.979, 'Throw condition name must be' names'; found "USER A B".'), -
+    .array~of(.array~of("ERROR"), 93.980, 'Throw requires an RC for the ERROR condition.'), -
+    .array~of(.array~of("SYNTAX"), 93.980, 'Throw requires an RC for the SYNTAX condition.'), -
+    .array~of(.array~of("USER X", 5), 93.981, 'Throw does not accept an RC for the USER X condition.'), -
+    .array~of(.array~of("HALT", , .array~new), 93.982, 'Throw description must be a string; found "an Array".'))
   do case over cases
     do
       tester~sendWith("TestThrow", case[1])
-      self~fail("no error for" case[2])
+      self~fail("no error for" case[3])
     catch c = syntax
-      self~assertSame(93.900, c~code, case[2])
-      self~assertSame(case[2], c~message)
-      self~assertFalse(c~thrown, case[2])
+      self~assertSame(case[2], c~code, case[3])
+      self~assertSame(case[3], c~message)
+      self~assertFalse(c~thrown, case[3])
     end
   end
   -- SYNTAX: the same errors as THROW SYNTAX
