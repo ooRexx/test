@@ -3964,10 +3964,10 @@ throw_callOn:
   tester = .METHODTester~new
   names = 'one of ERROR, FAILURE, HALT, LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE, SYNTAX, or USER followed by a condition name'
   cases = .array~of( -
-    .array~of(.array~of(), 93.979, 'Throw condition name must be' names'; found "".'), -
-    .array~of(.array~of("ANY"), 93.979, 'Throw condition name must be' names'; found "ANY".'), -
-    .array~of(.array~of("user"), 93.979, 'Throw condition name must be' names'; found "user".'), -
-    .array~of(.array~of("USER A B"), 93.979, 'Throw condition name must be' names'; found "USER A B".'), -
+    .array~of(.array~of(), 93.979, 'Condition name must be' names'; found "".'), -
+    .array~of(.array~of("ANY"), 93.979, 'Condition name must be' names'; found "ANY".'), -
+    .array~of(.array~of("user"), 93.979, 'Condition name must be' names'; found "user".'), -
+    .array~of(.array~of("USER A B"), 93.979, 'Condition name must be' names'; found "USER A B".'), -
     .array~of(.array~of("ERROR"), 93.980, 'Throw requires an RC for the ERROR condition.'), -
     .array~of(.array~of("SYNTAX"), 93.980, 'Throw requires an RC for the SYNTAX condition.'), -
     .array~of(.array~of("USER X", 5), 93.981, 'Throw does not accept an RC for the USER X condition.'), -

@@ -149,7 +149,7 @@ else
 
 ::method test_bad_variable_name
   address t "BADNAME"
-  self~assertSame("93.900", rc)
+  self~assertSame("93.985", rc)
 
 ::method test_variables_inside_a_procedure
   self~assertSame("local", inProcedure())
@@ -210,11 +210,11 @@ else
 ::method test_no_with_streams_are_syntax
   in.0 = 0
   address t "NOWITH input"
-  self~assertSame("98.900", rc)
+  self~assertSame("98.955", rc)
   address t "NOWITH output" with input stem in.
-  self~assertSame("98.900", rc)
+  self~assertSame("98.955", rc)
   address t "NOWITH error" with output stem out.
-  self~assertSame("98.900", rc)
+  self~assertSame("98.955", rc)
 
 
 -- conditions -----------------------------------------------------------------
@@ -272,7 +272,7 @@ got:
   call on failure name got
   address t "TWICE"
   self~assertSame("FAILURE 5", second)
-  self~assertSame("93.900", twice)
+  self~assertSame("98.957", twice)
   return
 got:
   second = condition("C") rc
@@ -280,7 +280,7 @@ got:
 
 ::method test_bad_raise
   address t "BADRAISE"
-  self~assertSame("93.900 93.900 93.900", rc)
+  self~assertSame("93.979 93.986 93.979", rc)
 
 ::method test_raise_syntax_at_the_address_clause
   signal on syntax name got
@@ -365,9 +365,9 @@ got:
 ::method test_stale_context_is_syntax
   in.0 = 0
   address t "KEEP" with input stem in.
-  self~assertSame("98.900", staleCode(.message~new(.local~keptIn, "LINEIN")))
-  self~assertSame("98.900", staleCode(.message~new(.local~kept, "[]", "I", "x")))
-  self~assertSame("98.900", staleCode(.message~new(.local~kept, "RAISE", "I", "ERROR", 1)))
+  self~assertSame("98.954", staleCode(.message~new(.local~keptIn, "LINEIN")))
+  self~assertSame("98.954", staleCode(.message~new(.local~kept, "[]", "I", "x")))
+  self~assertSame("98.954", staleCode(.message~new(.local~kept, "RAISE", "I", "ERROR", 1)))
 
 -- a context made with ~new belongs to no command; forwarding through it
 -- to a native handler crashed
@@ -375,17 +375,17 @@ got:
   native = .CommandHandler~handler(address())
   ctx = .CommandContext~new(.object~new, "x")
   self~assertSame(0, ctx~isValid)
-  self~assertSame("98.900", staleCode(.message~new(native, "COMMAND", "I", "exit 0", ctx)))
-  self~assertSame("98.900", staleCode(.message~new(ctx, "[]", "I", "x")))
+  self~assertSame("98.954", staleCode(.message~new(native, "COMMAND", "I", "exit 0", ctx)))
+  self~assertSame("98.954", staleCode(.message~new(ctx, "[]", "I", "x")))
   in.0 = 0
   address t "KEEP" with input stem in.
-  self~assertSame("98.900", staleCode(.message~new(native, "COMMAND", "I", "exit 0", .local~kept)))
+  self~assertSame("98.954", staleCode(.message~new(native, "COMMAND", "I", "exit 0", .local~kept)))
 
 ::method test_context_refused_on_another_thread
   .local~replied = .nil
   address t "REPLY"
   do 100 while .local~replied == .nil; call SysSleep 0.02; end
-  self~assertSame("98.900", .local~replied)
+  self~assertSame("98.954", .local~replied)
 
 
 -- nesting, recursion, threads -------------------------------------------------
@@ -518,13 +518,13 @@ got:
   self~assertSame(.CommandHandler~handler(env), .CommandHandler~environments[env~upper])
 
 ::method test_register_nil_refused
-  self~assertSame("93.900", syntaxCode(.message~new(.CommandHandler, "REGISTER", "I", "t", .nil)))
+  self~assertSame("93.903", syntaxCode(.message~new(.CommandHandler, "REGISTER", "I", "t", .nil)))
   address t "RETURN 1"                           -- still registered
   self~assertSame(1, rc)
 
 ::method test_register_needs_commandhandler
-  self~assertSame("93.900", syntaxCode(.message~new(.CommandHandler, "REGISTER", "I", "v", .object~new)))
-  self~assertSame("93.900", syntaxCode(.message~new(.CommandHandler, "REGISTER", "I", "v", .CHDuck~new)))
+  self~assertSame("93.948", syntaxCode(.message~new(.CommandHandler, "REGISTER", "I", "v", .object~new)))
+  self~assertSame("93.948", syntaxCode(.message~new(.CommandHandler, "REGISTER", "I", "v", .CHDuck~new)))
 
 ::method test_deregistered_is_failure_30
   trace off
@@ -539,7 +539,7 @@ got:
   return
 
 ::method test_deregister_unknown_name
-  self~assertSame("93.900", syntaxCode(.message~new(.CommandHandler, "DEREGISTER", "I", "nosuchname")))
+  self~assertSame("98.956", syntaxCode(.message~new(.CommandHandler, "DEREGISTER", "I", "nosuchname")))
 
 ::method test_deregister_native
   -- a native environment other than the default one
