@@ -3347,7 +3347,8 @@ XsltCheckDone:
   signal on syntax name ctx51
   .Yaml~new~parseString("a: 1" || nl || "k: A: B" || nl || "z: 3")
   ctx51:
-  self~assertEquals("  > k: A: B", condition("O")["ADDITIONAL"][2], "context line")
+  self~assertEquals(0, condition("O")["ADDITIONAL"][4], "column: 0, unknown")
+  self~assertEquals("k: A: B", condition("O")["ADDITIONAL"][5], "context line")
 
 /*========================================================================*/
 /* Group 52 — Reserved indicators cannot start a plain scalar             */
@@ -3413,14 +3414,11 @@ XsltCheckDone:
   return "0|(no error)"
   raised:
   co = condition("O")
-  text = co["ADDITIONAL"]
-  if text~isA(.array) then text = text[1]
-  if \text~isA(.string) then return "0|"co["CODE"] co["MESSAGE"]
-  parse var text "YamlError: " msg
-  line = 0
+  -- 88.941, ADDITIONAL: ("YAML", description, line, column, context line)
+  if co["CODE"] \== "88.941" then return "0|"co["CODE"] co["MESSAGE"]
+  item = co["ADDITIONAL"]
+  msg  = item[2]
+  line = item[3]
   at = msg~lastPos(" (line ")
-  if at > 0 then do
-    line = msg~substr(at + 7)~strip("T", ")")
-    msg  = msg~left(at - 1)
-  end
+  if at > 0 then msg = msg~left(at - 1)
   return line"|"msg

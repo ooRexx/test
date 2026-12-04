@@ -1552,15 +1552,16 @@ caught:
   self~assertTrue(co~message~caselessPos("line 2") > 0, "errfmt: CRLF line counting")
 
 
-::method test_errfmt_prefix_is_json_error
+::method test_errfmt_first_item_is_json
   json = .json~new
   signal on syntax name caught
   json~fromJSON('042')
-  self~assertFail("errfmt: prefix is JsonError: — no error raised")
+  self~assertFail("errfmt: first item is JSON — no error raised")
   return
 caught:
   co = condition("O")
-  self~assertTrue(co~message~caselessPos("JsonError:") > 0, "errfmt: prefix is JsonError:")
+  self~assertEquals("88.941", co~code, "errfmt: 88.941")
+  self~assertEquals("JSON", co~additional[1], "errfmt: first item is JSON")
 
 
 ::method test_errfmt_context_line_present
@@ -1571,10 +1572,11 @@ caught:
   return
 caught:
   co = condition("O")
+  -- ADDITIONAL: ("JSON", description, line, column, context line)
   additional = co~additional
-  -- additional may be a string or array; coerce to string for searching
-  if additional~isA(.array) then additional = additional~makeString("L", " ")
-  self~assertTrue(additional~caselessPos('"x": bad}') > 0, "errfmt: context line present")
+  self~assertEquals(1, additional[3], "errfmt: line item")
+  self~assertEquals(7, additional[4], "errfmt: column item")
+  self~assertEquals('{"x": bad}', additional[5], "errfmt: context line present")
 
 
 /*------------------------------------------------------------------------*/

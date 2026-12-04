@@ -206,8 +206,8 @@ return testResult
 ::method test_options_fuzz_argerror_2
    -- get package with standard OPTIONS set
   pkg=.routine~new("package4options", "return .context~package")~call
-  self~expectSyntax(26.900)
-  -- NUMERIC FUZZ value 19 must be smaller than NUMERIC DIGITS (current value=9).
+  self~expectSyntax(33.1)
+  -- Value of NUMERIC DIGITS ("9") must exceed value of NUMERIC FUZZ ("19").
   pkg~options("fuzz",19)
 
 ::method test_options_fuzz_argerror_3
@@ -560,10 +560,16 @@ sumPackageDigits: procedure      -- sum digits() of package and all imported pac
 
 
 
+::method test_options_setPackageOptions_Error_CR
+  pkg=.routine~new("package4options", "return .context~package")~call
+  self~expectSyntax((88.940, 2, 'a semicolon, CR, or LF', 'CR'))
+  -- Argument 2 must not contain a semicolon, CR, or LF; found CR.
+  pkg~options("SetPackageSettings", "::options digits 20" || "0D"x)
+
 ::method test_options_setPackageOptions_Error_1
   pkg=.routine~new("package4options", "return .context~package")~call
-  self~expectSyntax(93.900)
-  --  argument is not an ::OPTIONS directive.
+  self~expectSyntax(88.939)
+  -- Argument 2 must be an ::OPTIONS directive; found "wrong".
   pkg~options("SetPackageSettings","wrong")
 
 ::method test_options_setPackageOptions_Error_2
@@ -656,8 +662,8 @@ sumPackageDigits: procedure      -- sum digits() of package and all imported pac
    -- option newValue wrong
 ::method test_class_options_override_option_argerror_1
    -- get package with standard OPTIONS set
-  self~expectSyntax(93.900)
-  -- argument is not an ::OPTIONS directive.
+  self~expectSyntax(88.939)
+  -- Argument 2 must be an ::OPTIONS directive; found "wrong".
   .package~defaultOptions("defineDefaultOptions","wrong")
 
 ::method test_class_options_override_argerror_2
