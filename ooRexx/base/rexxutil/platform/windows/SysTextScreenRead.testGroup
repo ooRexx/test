@@ -56,6 +56,8 @@ else
   return SysCurPos()~length = 0
 ::method rowsConsole
    return SysTextScreenSize()~word(1)
+::method colsConsole
+   return SysTextScreenSize()~word(2)
 
 ::method test_screenread_args_none
   self~expectSyntax(88.901) -- Missing argument; argument 1 is required
@@ -90,8 +92,8 @@ else
 ::method test_screenread_col_too_high
   if self~noConsole -- this test requires a console
     then return
-  self~expectSyntax((88.907, "col")) -- Argument row must be in the range 0 to ..
-  call SysTextScreenRead 0, self~rowsConsole -- range is 0 .. rowsConsole - 1
+  self~expectSyntax((88.907, "col")) -- Argument col must be in the range 0 to ..
+  call SysTextScreenRead 0, self~colsConsole -- range is 0 .. colsConsole - 1
 
 ::method test_screenread_len_negative
   if self~noConsole -- this test requires a console
