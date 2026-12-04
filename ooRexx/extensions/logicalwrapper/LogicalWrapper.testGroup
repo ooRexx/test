@@ -124,7 +124,7 @@ return testResult
   self~assertEquals(.LogicalWrapper~true~identityHash, .LogicalWrapper~of(.LogicalWrapper~true)~identityHash)
 
 ::method test_of_rejects_non_logical
-  self~expectSyntax(34.900)
+  self~expectSyntax(34.901)
   x = .LogicalWrapper~of(2)
 
 ::method test_table_key
