@@ -59,6 +59,9 @@
 /*                  errors catch it; new tests for a bad patch=, a mention,   */
 /*                  the default options, and the class itself; a style= that  */
 /*                  names no style                                            */
+/* 20261204         The texts of the errors are those of SYNTAX 88.934        */
+/*                  ("Invalid &1 "&2""), 88.935 and 98.958 (bug #2203); a     */
+/*                  test for a number out of range                            */
 /*                                                                            */
 /******************************************************************************/
 
@@ -268,7 +271,7 @@ Else
 
 ::Method test_bad_option
   error = self~documentError(.resources~BadOption)
-  self~assertEquals("test.md:1: Invalid option 'bogus'", error~description)
+  self~assertEquals('test.md:1: Invalid option "bogus"', error~description)
 
 ::Method test_missing_end_marker_names_its_line
   -- A block that is not Rexx and has no end: the error named the line past
@@ -289,10 +292,10 @@ Else
   -- "Invalid option 'bogus'" alone left the author searching (Rony, 18/10):
   -- the error says the file, the line of the block and the fence.
   error = self~documentError(.resources~BadOptionLate)
-  self~assertEquals("Invalid option 'bogus'", error~message)
+  self~assertEquals('Invalid option "bogus"', error~message)
   self~assertEquals("test.md", error~name)
   self~assertEquals(3, error~line)
-  self~assertEquals(.Array~of("test.md:3: Invalid option 'bogus'", -
+  self~assertEquals(.Array~of('test.md:3: Invalid option "bogus"', -
     "    ```rexx {bogus=value}"), error~report)
 
 ::Method test_bad_patch_says_where
@@ -300,7 +303,7 @@ Else
   -- the file nor the line (26/11/2026)
   error = self~documentError(.Array~of("a", "", -
     '```rexx {patch="element keyword notacolor"}', "Nop", "```"))
-  self~assertEquals("test.md:3: Invalid color 'notacolor' in patch=", -
+  self~assertEquals('test.md:3: Invalid color "notacolor" in patch=', -
     error~description)
   self~assertEquals('```rexx {patch="element keyword notacolor"}', -
     error~sourceLine)
@@ -308,16 +311,23 @@ Else
 ::Method test_bad_mention_says_where
   error = self~documentError(.Array~of("a", "", "```rexx", "Nop", "```", -
     "", "See `Say`{.rexx bogus=1}."))
-  self~assertEquals("test.md:7: Invalid option 'bogus' in a mention", -
+  self~assertEquals('test.md:7: Invalid option "bogus" in a mention', -
     error~description)
 
 ::Method test_bad_default_options
   defaultOptions.         = 0
   defaultOptions.default  = "bogus=1"
   error = self~documentError(.Array~of("a"), defaultOptions.)
-  self~assertEquals("test.md: Invalid option 'bogus' in the default options", -
+  self~assertEquals('test.md: Invalid option "bogus" in the default options', -
     error~description)
   self~assertEquals("", error~line)
+
+::Method test_number_out_of_range
+  -- SYNTAX 88.935, as a DocumentError, at the line of the fence (bug #2203)
+  error = self~documentError(.Array~of("a", "", "```rexx {numberwidth=9}", -
+    "Nop", "```"))
+  self~assertEquals('test.md:3: numberwidth must be a whole number in the' -
+    'range 2 to 5; found "9"', error~description)
 
 ::Method test_unknown_style_says_where
   -- A style= that names no style: the page linked a sheet that did not
@@ -325,7 +335,7 @@ Else
   error = self~documentError(.Array~of("a", "", "```rexx {style=no-such-style}", -
     "Nop", "```"))
   self~assertEquals(3, error~line)
-  self~assertTrue(error~message~startsWith("Style 'no-such-style' not found"), -
+  self~assertTrue(error~message~startsWith('Style "no-such-style" not found'), -
     error~message)
   error = self~documentError(.Array~of("a", "", "See `Nop`{.rexx style=no-such-style}."))
   self~assertEquals(3, error~line)

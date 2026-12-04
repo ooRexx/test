@@ -65,6 +65,9 @@
 /*                  name with a dot; the ANSI width, with and without         */
 /*                  numbers; DOCBOOK whitespace with another class prefix     */
 /* 20261126    1.0  Every mistake in a style patch is a SYNTAX 88.900         */
+/* 20261204         A mistake in a style patch is SYNTAX 88.934, a style that */
+/*                  is not found is 98.958, and LaTeX without its driver is   */
+/*                  98.959 (bug #2203)                                        */
 /*                                                                            */
 /******************************************************************************/
 
@@ -1332,31 +1335,31 @@ Else
 /******************************************************************************/
 
 ::Method test_stylepatch_error_bad_mode
-  self~expectSyntax(88.900)
+  self~expectSyntax(88.934)
   .StylePatch~of("Bogus Strings red")
 
 ::Method test_stylepatch_error_bad_class
-  self~expectSyntax(88.900)
+  self~expectSyntax(88.934)
   .StylePatch~of("Element boguscat red")
 
 ::Method test_stylepatch_error_bad_fg_color
-  self~expectSyntax(88.900)
+  self~expectSyntax(88.934)
   .StylePatch~of("Element keyword notacolor")
 
 ::Method test_stylepatch_error_bad_bg_color
-  self~expectSyntax(88.900)
+  self~expectSyntax(88.934)
   .StylePatch~of("Element keyword red:notacolor")
 
 ::Method test_stylepatch_error_bad_hex
-  self~expectSyntax(88.900)
+  self~expectSyntax(88.934)
   .StylePatch~of("Element keyword #zzzzzz")
 
 ::Method test_stylepatch_error_bad_name
-  self~expectSyntax(88.900)
+  self~expectSyntax(88.934)
   .StylePatch~of("Name NONEXISTENT.THING bold")
 
 ::Method test_stylepatch_error_trailing_no
-  self~expectSyntax(88.900)
+  self~expectSyntax(88.934)
   .StylePatch~of("Element keyword no")
 
 /******************************************************************************/
@@ -1395,7 +1398,7 @@ Else
 
 /******************************************************************************/
 /* Styles, 20261122: a name with a dot is a name, and a style that is not     */
-/* found is SYNTAX 98.900, which says where it was looked for                 */
+/* found is SYNTAX 98.958, which says where it was looked for                 */
 /******************************************************************************/
 
 ::Method test_style_not_found
@@ -1405,9 +1408,43 @@ Else
     out = self~highlight(.Array~of("x = 1"), options.)
     self~assertTrue(.False, "No error for a style that does not exist")
   Catch co = Syntax
-    self~assertEquals("98.900", co~code, "A missing style is SYNTAX 98.900")
-    self~assertTrue(co~additional[1]~pos("rexx-no-such-style.css in") > 0, -
+    self~assertEquals("98.958", co~code, "A missing style is SYNTAX 98.958")
+    self~assertTrue(co~message~pos("rexx-no-such-style.css in") > 0, -
       "The error says where the style was looked for")
+  End
+
+::Method test_style_file_not_found
+  -- A style that is a file says the full name it looked for (bug #2203)
+  Do
+    Call StyleFile "no-such-dir/no-such-style.css"
+    self~assertTrue(.False, "No error for a style file that does not exist")
+  Catch co = Syntax
+    self~assertEquals("98.958", co~code)
+    self~assertEquals('Style file "no-such-dir/no-such-style.css" not found;' -
+      'looked for' Qualify("no-such-dir/no-such-style.css")".", co~message)
+  End
+
+::Method test_stylepatch_error_message
+  -- The message says what was wrong, and what was found (bug #2203)
+  Do
+    .StylePatch~of("Element keyword notacolor")
+    self~assertTrue(.False, "No error for a bad colour")
+  Catch co = Syntax
+    self~assertEquals('Invalid color "notacolor".', co~message)
+  End
+
+::Method test_latex_without_its_driver
+  -- The LaTeX driver is RexxPub's: without it, SYNTAX 98.959 (bug #2203)
+  If .environment~hasIndex("LATEX.HIGHLIGHTER") Then Return
+  options. = self~ansiOptions
+  options.mode = "LATEX"
+  Do
+    out = self~highlight(.Array~of("x = 1"), options.)
+    self~assertTrue(.False, "No error for LaTeX without its driver")
+  Catch co = Syntax
+    self~assertEquals("98.959", co~code)
+    self~assertEquals("LaTeX highlighting needs rexxpub/Latex.Driver.cls" -
+      "(part of RexxPub), which is not installed.", co~message)
   End
 
 ::Method test_style_name_with_a_dot
@@ -1417,7 +1454,7 @@ Else
     out = self~highlight(.Array~of("x = 1"), options.)
     self~assertTrue(.False, "No error for a style that does not exist")
   Catch co = Syntax
-    self~assertTrue(co~additional[1]~pos("rexx-my.style.css") > 0, -
+    self~assertTrue(co~message~pos("rexx-my.style.css") > 0, -
       "'my.style' is a name, looked for as rexx-my.style.css")
   End
 
