@@ -202,41 +202,41 @@ F H  21 .d/.h
   call SysFileTree "%", f., ""
 
 ::method test_arg_three_invalid
-  self~expectSyntax((40.900, 'SysFileTree options argument must be a combination of F, D, B, S, T, L, I, O, or H; found "X"'))
+  self~expectSyntax((40.928, 'SysFileTree', 'options', 'F, D, B, S, T, L, I, O, or H', 'X'))
   call SysFileTree "%", f., "X"
 
 ::method test_arg_three_blank
-  self~expectSyntax((40.900, 'SysFileTree options argument must be a combination of F, D, B, S, T, L, I, O, or H; found "f d"'))
+  self~expectSyntax((40.928, 'SysFileTree', 'options', 'F, D, B, S, T, L, I, O, or H', 'f d'))
   call SysFileTree "%", f., "f d"
 
 ::method test_arg_four_blank
-  -- 40.900:  SysFileTree argument 4 must be 5 characters or less in length containing only '+', '-', or '*'
-  self~expectSyntax(40.900)
+  -- 40.929:  SysFileTree argument 4 must be at most 5 characters long, each one of '+', '-', or '*'
+  self~expectSyntax(40.929)
   call SysFileTree "%", f., , " "
 
 ::method test_arg_four_invalid
-  -- 40.900:  SysFileTree argument 4 must be 5 characters or less in length containing only '+', '-', or '*'
-  self~expectSyntax(40.900)
+  -- 40.929:  SysFileTree argument 4 must be at most 5 characters long, each one of '+', '-', or '*'
+  self~expectSyntax(40.929)
   call SysFileTree "%", f., , "x"
 
 ::method test_arg_four_too_long
-  -- 40.900:  SysFileTree argument 4 must be 5 characters or less in length containing only '+', '-', or '*'
-  self~expectSyntax(40.900)
+  -- 40.929:  SysFileTree argument 4 must be at most 5 characters long, each one of '+', '-', or '*'
+  self~expectSyntax(40.929)
   call SysFileTree "%", f., , "******"
 
 ::method test_arg_five_blank
-  -- 40.900:  SysFileTree argument 4 must be 5 characters or less in length containing only '+', '-', or '*'
-  self~expectSyntax(40.900)
+  -- 40.929:  SysFileTree argument 5 must be at most 5 characters long, each one of '+', '-', or '*'
+  self~expectSyntax(40.929)
   call SysFileTree "%", f., , , " "
 
 ::method test_arg_five_invalid
-  -- 40.900:  SysFileTree argument 4 must be 5 characters or less in length containing only '+', '-', or '*'
-  self~expectSyntax(40.900)
+  -- 40.929:  SysFileTree argument 5 must be at most 5 characters long, each one of '+', '-', or '*'
+  self~expectSyntax(40.929)
   call SysFileTree "%", f., ,  ,"x"
 
 ::method test_arg_five_too_long
-  -- 40.900:  SysFileTree argument 4 must be 5 characters or less in length containing only '+', '-', or '*'
-  self~expectSyntax(40.900)
+  -- 40.929:  SysFileTree argument 5 must be at most 5 characters long, each one of '+', '-', or '*'
+  self~expectSyntax(40.929)
   call SysFileTree "%", f., , , "******"
 
 ::method test_six_args_too_many

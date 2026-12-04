@@ -69,7 +69,7 @@ return testResult
   call SysFileSearch "", "", ""
 
 ::method test_invalid_option
-  self~expectSyntax(40.900) -- SysFileSearch options argument must be a combination of C, I, or N
+  self~expectSyntax(40.928) -- SysFileSearch argument options must be a combination of C, I, or N
   call SysFileSearch "", "", s., "X"
 
 ::method test_five_args_too_many

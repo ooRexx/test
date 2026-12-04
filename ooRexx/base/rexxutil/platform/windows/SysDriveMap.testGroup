@@ -59,11 +59,11 @@ return testResult
     self~assertNotNull(SysDriveMap('c:'))
 
 ::method 'testDriveMap3'
-    self~expectSyntax(40.900)
+    self~expectSyntax(40.930)
     rv = SysDriveMap('c:\')
 
 ::method 'testDriveMap4'
-    self~expectSyntax(40.900)
+    self~expectSyntax(40.930)
     rv = SysDriveMap('local')
 
 ::method 'testDriveMap5'
@@ -73,7 +73,7 @@ return testResult
     self~assertNotNull(SysDriveMap(,local))
 
 ::method 'testDriveMap7'
-    self~expectSyntax(40.900)
+    self~expectSyntax(40.920)
     rv = SysDriveMap(,noValue)
 
 
