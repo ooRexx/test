@@ -3450,7 +3450,8 @@ q: procedure
 ::method testRaiseConditionSyntax
   tester = .METHODTester~new
   c = tester~TestRaiseConditionX("SYNTAX", "no number")
-  self~assertSame(93.900, c~code)
+  self~assertSame(93.984, c~code)
+  self~assertSame("RaiseCondition cannot raise a SYNTAX condition; use RaiseException or RaiseConditionObject.", c~message)
 
 -- RaiseCondition without a result object: the method's own return value is
 -- its result, untrapped and under CALL ON, as for Rexx code that RAISEs a
@@ -3605,18 +3606,21 @@ handler:
   c = tester~TestRaiseConditionObjectX("not a directory")
   self~assertSame(93.948, c~code)
   c = tester~TestRaiseConditionObjectX(.directory~new)
-  self~assertSame(93.900, c~code)
+  self~assertSame(93.983, c~code)
+  self~assertSame("Condition object entry CONDITION must be a string.", c~message)
   d = .directory~new
   d~condition = "SYNTAX"
   c = tester~TestRaiseConditionObjectX(d)
-  self~assertSame(93.900, c~code)
+  self~assertSame(93.983, c~code)
   d~code = "100.1"
   c = tester~TestRaiseConditionObjectX(d)
-  self~assertSame(93.900, c~code)
+  self~assertSame(93.983, c~code)
+  self~assertSame("Condition object entry CODE must be a valid error number for a SYNTAX condition.", c~message)
   d~code = "40.1"
   d~additional = "not an array"
   c = tester~TestRaiseConditionObjectX(d)
-  self~assertSame(93.900, c~code)
+  self~assertSame(93.983, c~code)
+  self~assertSame("Condition object entry ADDITIONAL must be an array for a SYNTAX condition.", c~message)
 
 
 -- RaiseConditionObject always raises (RFE #31): a condition object whose
@@ -3770,12 +3774,12 @@ throwObject_callOn:
   c = tester~TestThrowObjectX("not a directory")
   self~assertSame(93.948, c~code)
   c = tester~TestThrowObjectX(.directory~new)
-  self~assertSame(93.900, c~code)
+  self~assertSame(93.983, c~code)
   d = .directory~new
   d~condition = "SYNTAX"
   d~code = "100.1"
   c = tester~TestThrowObjectX(d)
-  self~assertSame(93.900, c~code)
+  self~assertSame(93.983, c~code)
 
 
 -- #2108 "LoadPackageFromData: a later ::REQUIRES of its name fails after a

@@ -967,9 +967,9 @@ return testResult
   self~assertSame(4, results~items, "rexx ended with rc" theRC "after" output~items "lines")
   -- RC and ERRORTEXT are set again from CODE
   self~assertSame("42.3 1 1 1", results["rc"])
-  self~assertSame("93.900", results["additional"]~word(1))
-  self~assertSame("93.900", results["object"]~word(1))
-  self~assertSame("93.900", results["code"]~word(1))
+  self~assertSame("93.983", results["additional"]~word(1))
+  self~assertSame("93.983", results["object"]~word(1))
+  self~assertSame("93.983", results["code"]~word(1))
   -- the lines that are not strings are displayed by their default names
   self~assertTrue(output~hasItem("an Array"), "rexx ended with rc" theRC)
   self~assertTrue(output~hasItem("an Object"), "rexx ended with rc" theRC)
