@@ -2716,4 +2716,44 @@ return testResult
   end
 
 
+-- feature-requests #834: the 93.941 and 93.942 messages must show the
+-- number as given, not the working copy (rounded to DIGITS and, for 93.941,
+-- with its exponent already removed)
+::method test_format_rfe_834
+  numeric digits 4
+  -- exponent too large, found before rounding
+  self~assertEquals('Exponent of "1.23456E126" is too large for 2 spaces.', -
+    self~formatMessage(digits(), 'format(1.23456e126, 4, 4, 2)'))
+  self~assertEquals('Exponent of "-1.5E-200" is too large for 2 spaces.', -
+    self~formatMessage(digits(), 'format(-1.5E-200, , , 2)'))
+  -- exponent too large only after rounding
+  numeric digits 9
+  self~assertEquals('Exponent of "9.96E99" is too large for 2 spaces.', -
+    self~formatMessage(digits(), 'format(9.96E99, , 1, 2)'))
+  -- integer part too large
+  numeric digits 4
+  self~assertEquals('Integer part of "123456" is too large for 2 spaces.', -
+    self~formatMessage(digits(), 'format(123456, 2, , 0)'))
+  self~assertEquals('Integer part of "1.5E10" is too large for 2 spaces.', -
+    self~formatMessage(digits(), 'format(1.5E10, 2, , 0)'))
+  -- the String method takes the same path
+  signal on syntax name methodSyntax
+  x = 1.23456e126~format(4, 4, 2)
+  self~fail("93.941 expected from String~format")
+methodSyntax:
+  self~assertEquals(93.941, condition('O')~code)
+  self~assertEquals('Exponent of "1.23456E126" is too large for 2 spaces.', condition('O')~message)
+
+-- the secondary message of the error that the FORMAT call in a string
+-- raises under NUMERIC DIGITS d
+::method formatMessage private
+  use arg d, call
+  numeric digits d
+  signal on syntax
+  interpret 'x =' call
+  self~fail("syntax error expected")
+syntax:
+  self~assertEquals(93, condition('O')~code~left(2))
+  return condition('O')~message
+
 ::options novalue error
