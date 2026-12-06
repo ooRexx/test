@@ -49,7 +49,6 @@ else
 ::class rxapi.testGroup subclass ooTestCase public
 
 ::method test_rxapi_locked
-  if "EMSCRIPTEN WASI"~wordPos(.ooRexxUnit.OSName) > 0 then return  -- no native rxapi daemon
   -- as we're successfully running Rexx, rxapi should be up and running
   -- starting rxapi a second time should fail with this expected output:
   -- rxapi: lockfile path is /path/to/.ooRexx-v.r.m-bb-user.lock
@@ -91,7 +90,6 @@ else
 
 
 ::method test_rxapi_wait_releases_kernel_lock
-  if "EMSCRIPTEN WASI"~wordPos(.ooRexxUnit.OSName) > 0 then return  -- no native rxapi daemon
   -- bug #2115: while the interpreter waits for rxapi to say whether a name
   -- is in the macrospace (an external call that is not resolved before the
   -- macrospace is searched, a ::REQUIRES of a package not yet loaded), the

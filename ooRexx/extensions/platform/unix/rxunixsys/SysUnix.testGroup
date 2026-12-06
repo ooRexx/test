@@ -51,16 +51,12 @@ else
 
 -- these are file system entities wich we assume to always exist
 -- this source file, our current directory, our rxapi socket, and /dev/null
--- (not the rxapi socket on WebAssembly: in the browser and under WASI there
--- is no rxapi daemon, and under Node.js its socket has another name)
 ::constant file (.context~package~name)
 ::constant directory (directory())
 ::constant socket ((value("XDG_RUNTIME_DIR", , "environment") value("TMPDIR", , "environment") "/tmp")~word(1) || "/.ooRexx-" || .RexxInfo~version || "-" || .RexxInfo~architecture || "-" || userid() || ".service")
 ::constant characterDevice "/dev/null"
 
-::constant names (('EMSCRIPTEN WASI'~wordPos(.ooRexxUnit.OSName) > 0)~?( -
-  .Array~of(self~file, self~directory, self~characterDevice), -
-  .Array~of(self~file, self~directory, self~socket, self~characterDevice)))
+::constant names (.Array~of(self~file, self~directory, self~socket, self~characterDevice))
 ::constant fileNotThere "/non-existing-directory/non-existing-file"
 
 ::method 'testSysUname_1'
@@ -119,7 +115,6 @@ else
     self~assertEquals("", SysGetpwnam(nam, 'pw'))
 
 ::method 'testSysGetgrgid_1'
-    if .ooRexxUnit.OSName == "EMSCRIPTEN" then return  -- no group database
     gid = SysGetgid()
     self~assertNotEquals("", SysGetgrgid(gid, 'name'))
     self~assertNotEquals("", SysGetgrgid(gid, 'group'))
@@ -127,7 +122,6 @@ else
     self~assertIsA(SysGetgrgid(gid, 'members'), .Array)
 
 ::method 'testSysGetgrnam_1'
-    if .ooRexxUnit.OSName == "EMSCRIPTEN" then return  -- no group database
     gid = SysGetgid()
     self~assertNotEquals("", SysGetgrnam(SysGetgrgid(gid, 'N'), 'NAME'))
     self~assertNotEquals("", SysGetgrnam(SysGetgrgid(gid, 'N'), 'GROUP'))
@@ -313,7 +307,6 @@ else
     file~delete
 
 ::method test_SysGetservbyname
-  if .ooRexxUnit.OSName == "EMSCRIPTEN" then return  -- no services database
   -- port 80/tcp is "http" with alias "www" in some services databases
   -- (Debian's netbase), "www" with alias "http" in others (OpenBSD), and two
   -- separate entries in others (Arch's iana-etc, from the IANA registry), so
@@ -329,7 +322,6 @@ else
   self~assertTrue("http www"~wordPos(name) > 0, "www name assumed to be 'http' or 'www', not" name);
 
 ::method test_SysGetservbyport
-  if .ooRexxUnit.OSName == "EMSCRIPTEN" then return  -- no services database
   -- port 80/tcp may be named "http" or "www" (see test_SysGetservbyname)
   port = SysGetservbyport(80, "tcp", "port")
   self~assertEquals(80, port, "port 80 assumed to be 80, not" port);
@@ -342,7 +334,6 @@ else
 -- availablity of the crypt() API), but on all platforms for which we run
 -- tests, crypt() is actually available.  So this test is unconditional.
 ::method test_SysCrypt
-  if "EMSCRIPTEN WASI"~wordPos(.ooRexxUnit.OSName) > 0 then return  -- no crypt()
   -- on Linux all these algorithms are supported, on macOs just the first two,
   -- on OpenBSD only Blowfish, etc.
 

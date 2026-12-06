@@ -39,8 +39,6 @@ parse source . . fileSpec
 group = .TestGroup~new(fileSpec)
 group~addWithSuite(.ncurses.testGroup, .ncurses.testSuite)
 group~restrictOS("UNIX")
-if "EMSCRIPTEN WASI"~wordPos(.ooRexxUnit.OSName) > 0 then
-  group~markNoTests("ncurses is not available on WebAssembly")
 if group~isAutomatedTest then
   return group
 else

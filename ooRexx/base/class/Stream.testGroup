@@ -1,7 +1,7 @@
 #!/usr/bin/env rexx
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/* Copyright (c) 2007-2023 Rexx Language Association. All rights reserved.    */
+/* Copyright (c) 2007-2026 Rexx Language Association. All rights reserved.    */
 /*                                                                            */
 /* This program and the accompanying materials are made available under       */
 /* the terms of the Common Public License v1.0 which accompanies this         */
@@ -1524,7 +1524,10 @@ return testResult
 -- (Unix only: bash gives the program a TCP socket, "< /dev/tcp/host/port";
 -- the lines come from a thread of this process)
 ::method test_stream_stdin_socket_2173
-  if "WINDOWS EMSCRIPTEN WASI"~wordPos(.ooRexxUnit.OSName) > 0 then return
+  if .ooRexxUnit.OSName == "WINDOWS" then return
+  -- of the hosted interpreters, only Node.js can be given a socket as its
+  -- standard input
+  if .ooRexxUnit.isHosted, .ooRexxUnit.OSName \== "NODE" then return
   if SysSearchPath("PATH", "bash") == "" then return
   if RxFuncQuery("SockSocket") then do
     call RxFuncAdd "SockLoadFuncs", "rxsock", "SockLoadFuncs"
