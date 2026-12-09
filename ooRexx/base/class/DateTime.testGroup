@@ -447,6 +447,91 @@ return testResult
     expected = '2007-10-08T13:10:05.123456+04:00'
     self~assertSame(expected, a_dateTime~utcIsoDate)
 
+::method 'test_startOf'
+
+    a_isoDate = '2026-12-08T13:47:26.000000'
+    d = .datetime~fromIsoDate(a_isoDate)
+
+    self~assertEquals( 0, d~StartOf('Minute')~seconds,                     'start of minute')
+    self~assertEquals( 0, d~StartOf('Hour')~Minutes,                       'start of hour')
+    self~assertEquals( 0, d~StartOf('Hour')~Seconds,                       'start of hour')
+    self~assertEquals(13, d~StartOf('Hour')~Hours,                         'start of hour')
+    self~assertEquals(14, d~StartOf('Hour',1)~Hours,                       'start of hour offset')
+    self~assertEquals(12, d~StartOf('Hour',-1)~Hours,                      'start of hour -ve offset')
+    self~assertEquals( 0, d~StartOf('Day')~Hours,                          'start of Day')
+    self~assertEquals( 0, d~StartOf('Day',1)~Hours,                        'start of day offset')
+    self~assertEquals(13, d~StartOf('Day',1,'R')~Hours,                    'start of day -ve offset')
+    self~assertEquals( 8, d~StartOf('Day')~Day,                            'start of Day')
+    self~assertEquals( 6, d~StartOf('Day',-2)~Day,                         'start of Day -ve offset')
+    self~assertEquals( 0, d~startOf('Week')~Hours,                         'start of Week')
+    self~assertSame('2027-02-01T00:00:00.000000',d~startOf('Month',2)~Date,'start of month offset')
+    self~assertSame('2026-04-01T00:00:00.000000',d~startOf('Q',-2)~Date,   'start of quarter -ve offset')
+    self~assertSame('2024-01-01T00:00:00.000000',d~startOf('Year',-2)~Date,'start of year')
+    self~assertSame('2020-01-01T23:59:59.999999',d~startOf('Dec',+0,'End'),'Start of decade')
+    self~assertSame('2000-01-01T00:00:00.000000',d~startOf('Mil'),         'Start of millennium')
+
+::method 'test_setStartOfWeek'
+
+    a_isoDate = '2026-12-08T13:47:26.000000'
+    d = .datetime~fromIsoDate(a_isoDate)
+
+    self~assertSame('23:59:59.999999',d~startOf('Week',,'E')~LongTime, 'start of week')
+    self~assertEquals(13,d~startOf('Week',,'R')~Hours,'Respect time option')
+
+    self~assertEquals(4,d~setStartOfWeek('Thu'),'Set start of week - Thu')
+    self~assertSame('2026-12-03T00:00:00.000000',d~startOf('Week'), 'week starts on Thu')
+
+    locStart = d~setStartOfWeek('Locale', 'set start of week - locale')
+    self~assertTrue(locStart >= 1 & locStart <= 7,'week start (locale) on a weekday')
+
+::method 'test_endOf'
+
+    a_isoDate = '2026-12-08T13:47:26.000000'
+    d = .datetime~fromIsoDate(a_isoDate)
+
+    self~assertEquals(59, d~endOf('Minute')~seconds,'end of minute')
+    self~assertEquals(59, d~endOf('Hour')~Minutes,'end of hour minutes')
+    self~assertEquals(59, d~endOf('Hour')~Seconds,'end of hour seconds')
+    self~assertEquals(13, d~endOf('Hour')~Hours,'end of hour')
+    self~assertEquals(14, d~endOf('Hour',1)~Hours,'end of hour offset')
+    self~assertEquals(12, d~endOf('Hour',-1)~Hours,'end of hour -ve offset')
+    self~assertEquals(23, d~endOf('Day')~Hours,'end of Day')
+    self~assertEquals(23, d~endOf('Day',1)~Hours,'end of day offset')
+    self~assertEquals(23, d~endOf('Day',-1,'R')~Hours,'end of day -ve offset respect') -- time option ignored for days
+    self~assertEquals(8 , d~endOf('Day')~Day,'end of Day')
+    self~assertEquals(6 , d~endOf('Day',-2)~Day,'end of Day -ve offset')
+    self~assertEquals(23, d~endOf('Week')~Hours,'end of Week')
+    self~assertSame('2027-02-28T23:59:59.999999',d~endOf('Month',2),'end of month offset')
+    self~assertSame('2026-06-30T23:59:59.999999',d~endOf('Q',-2)   ,'end of quarter -ve offset')
+    self~assertSame('2024-12-31T23:59:59.999999',d~endOf('Year',-2),'end of year')
+    self~assertSame('2029-12-31T23:59:59.999999',d~endOf('Dec',+0,'End'),'end of decade')
+    self~assertSame('2999-12-31T23:59:59.999999',d~endOf('Mil'),'end of millennium')
+
+
+::method 'test_start_end_Of_bad_parms'
+
+   self~expectSyntax(88.916,'StartOf bad period')  -- Argument 1 period must be one of MINute, Hour, Day, Week, MOnth, Quarter, Year, DEcade, Century or MILlennium found era
+   d = .datetime~new~startOf('Era')
+
+   self~expectSyntax(88.916,'EndOf bad period')    -- Argument 1 period must be one of MINute, Hour, Day, Week, MOnth, Quarter, Year, DEcade, Century or MILlennium found epoch
+   d = .datetime~new~endOf('Epoch')
+
+   self~expectSyntax(88.917,'StartOf result out of range') -- argument 2 - a shift of 9 Millennium's returns a date out of range'
+   d = .datetime~new~StartOf('Millennium',9)
+
+   self~expectSyntax(88.917,'EndOf result out of range') -- argument 2 - a shift of 10 Millennium's returns a date out of range'
+   d = .datetime~new~end('Millennium',10)
+
+   self~expectSyntax(88.903,'StartOf - Invalid shift') -- The startOf_shift argument must be a whole number; found "TWO"
+   d = .datetime~new~StartOf('Week',two)
+
+   self~expectSyntax(88.903,'EndOf - Invalid shift') -- The endOf_shift argument must be a whole number; found "free"
+   d = .datetime~new~EndOf('Week','free')
+
+   self~expectSyntax(40.920,'StartOf/EndOf invalid time option') -- StartOf/EndOf argument TimeOption must be one of Respect, Start or End; found "mid".
+   d = .datetime~new~EndOf('Week',,'mid')
+
+
 ::method 'test_SyntaxBadDate1'
     expected = '88.907'
     self~expectSyntax(expected)
