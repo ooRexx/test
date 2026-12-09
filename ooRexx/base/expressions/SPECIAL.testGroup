@@ -557,7 +557,7 @@ return testResult
   program = .TemporaryTestFile~new(self, name".tmp.rex")~create(source)
   output = .array~new
   theRC = issueCmd("rexx" program~quotedName, output)
-  self~assertSame(1, output~items, name": rexx ended with rc" theRC "and no output")
+  self~assertSame(1, output~items, name": rexx ended with rc" theRC "and" output~items "lines of output")
   self~assertTrue(output[1] == expected | output[1] == "11.1", name": got" output[1])
 
 ::method "test_1247_operators"
@@ -595,7 +595,7 @@ return testResult
 ::method "test_1247_lists"
   n = 100000
   self~deepExpression("deep_lists", -
-    "interpret 'x =' '(1,'~copies("n") || '1' || ')'~copies("n")", "an Array")
+    "interpret 'x =' '(1,'~copies("n") || '1' || ')'~copies("n") || '~class~id'", "Array")
 
 -- The parser checks the stack as it nests, so an expression it accepts fits
 -- the stack it was parsed with; but the same expression can be evaluated
