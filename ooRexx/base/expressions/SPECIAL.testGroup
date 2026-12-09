@@ -550,6 +550,10 @@ return testResult
     "say x", -
     "exit", -
     "syntax: say condition('o')~code")
+  self~deepProgram(name, source, expected)
+
+::method deepProgram
+  use strict arg name, source, expected
   program = .TemporaryTestFile~new(self, name".tmp.rex")~create(source)
   output = .array~new
   theRC = issueCmd("rexx" program~quotedName, output)
@@ -567,3 +571,61 @@ return testResult
 ::method "test_1247_messages"
   n = 1000000
   self~deepExpression("deep_messages", "x = 1" || "~string"~copies(n), 1)
+
+-- Not only chains: every term of an expression evaluates its subterms
+-- recursively with no activation in between, so prefix operators, the
+-- arguments of function calls and messages, and lists of expressions nest
+-- as deep as the parser lets them.  Built at run time with INTERPRET, so
+-- that an expression too deep for the parser raises 11.1 under SIGNAL ON
+-- SYNTAX too.
+::method "test_1247_prefix"
+  n = 1000000
+  self~deepExpression("deep_prefix", "interpret 'x =' '\'~copies("n") || '1'", 1)
+
+::method "test_1247_function_arguments"
+  n = 100000
+  self~deepExpression("deep_function_arguments", -
+    "interpret 'x =' 'abs('~copies("n") || '1' || ')'~copies("n")", 1)
+
+::method "test_1247_message_arguments"
+  n = 100000
+  self~deepExpression("deep_message_arguments", -
+    "interpret 'x =' '1~max('~copies("n") || '1' || ')'~copies("n")", 1)
+
+::method "test_1247_lists"
+  n = 100000
+  self~deepExpression("deep_lists", -
+    "interpret 'x =' '(1,'~copies("n") || '1' || ')'~copies("n")", "an Array")
+
+-- The parser checks the stack as it nests, so an expression it accepts fits
+-- the stack it was parsed with; but the same expression can be evaluated
+-- later, deep in a recursion, with much less stack left.  Here it is parsed
+-- once, while the stack is nearly empty, and evaluated at several depths.
+::method deepLate
+  use strict arg name, expression, expected
+  do depth over .array~of(1000, 3000, 10000, 30000)
+    source = .array~of( -
+      "signal on syntax", -
+      "deep = .routine~new('deep', 'return'" expression")", -
+      "x = down("depth", deep)", -
+      "say x", -
+      "exit", -
+      "syntax: say condition('o')~code", -
+      "::routine down", -
+      "  use arg depth, deep", -
+      "  if depth > 0 then return down(depth - 1, deep)", -
+      "  return deep~call")
+    self~deepProgram(name"_"depth, source, expected)
+  end
+
+::method "test_1247_late_prefix"
+  self~deepLate("deep_late_prefix", "'\'~copies(150000) || '1'", 1)
+
+::method "test_1247_late_operators"
+  self~deepLate("deep_late_operators", "'1+('~copies(20000) || '1' || ')'~copies(20000)", 20001)
+
+::method "test_1247_late_function_arguments"
+  self~deepLate("deep_late_function_arguments", "'abs('~copies(30000) || '1' || ')'~copies(30000)", 1)
+
+::method "test_1247_late_message_arguments"
+  self~deepLate("deep_late_message_arguments", "'1~max('~copies(30000) || '1' || ')'~copies(30000)", 1)
