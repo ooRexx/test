@@ -653,6 +653,27 @@ trapped:
   end
   self~assertSame(48.3, code)
 
+-- RAISE SYNTAX without ADDITIONAL or ARRAY makes an empty array for it: a
+-- garbage collection while the DESCRIPTION is evaluated must not take it
+-- (Rony, 10/12/2026: a damaged ADDITIONAL, or a crash)
+::method test_syntax_default_additional_survives_a_garbage_collection
+  do i = 1 to 100
+    a = self~syntaxAdditionalAfterCollecting
+    if \a~isA(.Array) then
+      self~fail("iteration" i": ADDITIONAL is a" a~class~id)
+    if a~items \== 0 then
+      self~assertSame(0, a~items, "iteration" i)
+  end
+  self~assertSame(0, a~items)
+
+-- the ADDITIONAL of raiseSyntaxDescribedCollecting's error
+::method syntaxAdditionalAfterCollecting
+  signal on syntax name trapped
+  call raiseSyntaxDescribedCollecting
+  self~fail("not raised")
+trapped:
+  return condition("O")~additional
+
 -- the CODE of raiseSyntaxCollecting's error
 ::method syntaxCodeAfterCollecting
   signal on syntax name trapped
@@ -766,6 +787,18 @@ handler:
 -- RAISE SYNTAX whose ARRAY item collects garbage, then makes new integers
 ::routine raiseSyntaxCollecting
   raise syntax (48.3) array(collectAndMakeIntegers(), "b")
+
+-- RAISE SYNTAX with no ADDITIONAL, whose DESCRIPTION makes arrays enough
+-- for the garbage collector to run (Rony's raisegc.rex)
+::routine raiseSyntaxDescribedCollecting
+  raise syntax 41.1 description (makeArrays())
+
+::routine makeArrays
+  x = .array~new
+  do 30000
+    x~append(.array~of(1, 2, 3))
+  end
+  return "described"
 
 ::routine collectAndMakeIntegers
   call GC
