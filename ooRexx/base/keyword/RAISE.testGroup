@@ -641,6 +641,26 @@ trapped:
   self~assertSame(co~description, condition("D"))
   return condition("D")
 
+-- RAISE SYNTAX's error number is made by RAISE itself: a garbage collection
+-- while the ARRAY items are evaluated must not take it (its memory went to
+-- a new integer, and the error was 98.941, "found 1.759": seen in ooSockets'
+-- tests, 9/12/2026)
+::method test_syntax_number_survives_a_garbage_collection
+  do i = 1 to 3000
+    code = self~syntaxCodeAfterCollecting
+    if code \== 48.3 then
+      self~assertSame(48.3, code, "iteration" i)
+  end
+  self~assertSame(48.3, code)
+
+-- the CODE of raiseSyntaxCollecting's error
+::method syntaxCodeAfterCollecting
+  signal on syntax name trapped
+  call raiseSyntaxCollecting
+  self~fail("not raised")
+trapped:
+  return condition("O")~code
+
 ::class ArrayStream subclass Array inherit Stream
 ::method init
   expose line
@@ -742,6 +762,18 @@ handler:
     when "FAILURE-" then raise failure -3
     when "FAILURE+" then raise failure +3
   end
+
+-- RAISE SYNTAX whose ARRAY item collects garbage, then makes new integers
+::routine raiseSyntaxCollecting
+  raise syntax (48.3) array(collectAndMakeIntegers(), "b")
+
+::routine collectAndMakeIntegers
+  call GC
+  x = .array~new
+  do k = 1 to 200
+    x~append(1700 + k)
+  end
+  return "a"
 
 ::routine raiseNoValue
   raise user nothing
