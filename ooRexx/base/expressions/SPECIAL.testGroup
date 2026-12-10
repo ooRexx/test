@@ -557,6 +557,7 @@ return testResult
   program = .TemporaryTestFile~new(self, name".tmp.rex")~create(source)
   output = .array~new
   theRC = issueCmd("rexx" program~quotedName, output)
+  program~delete
   self~assertSame(1, output~items, name": rexx ended with rc" theRC "and" output~items "lines of output")
   self~assertTrue(output[1] == expected | output[1] == "11.1", name": got" output[1])
 
