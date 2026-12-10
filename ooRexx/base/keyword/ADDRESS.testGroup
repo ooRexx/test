@@ -1302,6 +1302,73 @@ address "" self~inputToOutput with input using (instream) output using(outstream
     self~assertSame("<>", self~set('export test_command_set="<$test_command_undefined>"'))
   end
 
+-- Unix: export, set and unset change the environment with setenv() and
+-- unsetenv(); before, they freed entries that setenv() owns (one set by
+-- VALUE() or restored by ENDLOCAL), left a freed entry in the environment
+-- on unset, and copied the command into 1281-byte buffers on the stack.
+-- Each case runs in a child, as the old code corrupted its memory or
+-- aborted it.
+::method test_command_export_after_value
+  if self~isWindows then return
+  self~assertSame("a", self~exportChild(.array~of( -
+    "'export test_export_e=z'", -
+    "call value 'test_export_d', 'a', 'ENVIRONMENT'", -
+    "'export test_export_d=b'", -
+    "call value 'test_export_d', 'a', 'ENVIRONMENT'", -
+    "say value('test_export_d', , 'ENVIRONMENT')")))
+
+::method test_command_export_after_endlocal
+  if self~isWindows then return
+  self~assertSame("a", self~exportChild(.array~of( -
+    "'export test_export_f=a'", -
+    "call setlocal", -
+    "'export test_export_f=b'", -
+    "call endlocal", -
+    "'export test_export_f=c'", -
+    "call value 'test_export_f', 'a', 'ENVIRONMENT'", -
+    "say value('test_export_f', , 'ENVIRONMENT')")))
+
+::method test_command_unset
+  if self~isWindows then return
+  -- the variable is gone for the program and for the commands it runs
+  self~assertSame("<> gone 2 3", self~exportChild(.array~of( -
+    "'export test_unset_a=1'", -
+    "'export test_unset_b=2'", -
+    "'unset test_unset_a'", -
+    "'export test_unset_c=3'", -
+    "address sh 'echo ${test_unset_a-gone}' with output stem out.", -
+    "say '<'value('test_unset_a', , 'ENVIRONMENT')'>' out.1" -
+      "value('test_unset_b', , 'ENVIRONMENT') value('test_unset_c', , 'ENVIRONMENT')")))
+
+::method test_command_export_long_value
+  if self~isWindows then return
+  self~assertSame("0 3000", self~exportChild(.array~of( -
+    "'export test_export_long='copies('x', 3000)", -
+    "say rc length(value('test_export_long', , 'ENVIRONMENT'))")))
+
+::method test_command_export_long_names
+  if self~isWindows then return
+  -- names longer than 255 characters that differ only after the 255th
+  self~assertSame("uno two", self~exportChild(.array~of( -
+    "n1 = 'test_export_'copies('n', 300)'_1'", -
+    "n2 = 'test_export_'copies('n', 300)'_2'", -
+    "'export' n1'=one'", -
+    "'export' n2'=two'", -
+    "'export' n1'=uno'", -
+    "say value(n1, , 'ENVIRONMENT') value(n2, , 'ENVIRONMENT')")))
+
+-- run a program in a child rexx: its one line of output, or what went wrong
+::method exportChild
+  use strict arg source
+  program = .TemporaryTestFile~new(self, self~getName".tmp.rex")
+  program~create(source)
+  address "" "rexx" program~quotedName "2>&1" with output stem out.
+  childRC = rc
+  program~delete
+  if childRC \== 0 | out.0 \== 1 then
+    return "rexx ended with rc" childRC "and" out.0 "lines:" out.1
+  return out.1
+
 -- a Windows "d:" command should be handled in the same process
 ::method test_command_drive_windows_only
   if \self~isWindows then
