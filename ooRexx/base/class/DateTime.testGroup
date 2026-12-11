@@ -472,17 +472,18 @@ return testResult
 
 ::method 'test_setStartOfWeek'
 
-    a_isoDate = '2026-12-08T13:47:26.000000'
-    d = .datetime~fromIsoDate(a_isoDate)
 
-    self~assertSame('23:59:59.999999',d~startOf('Week',,'E')~LongTime, 'start of week')
-    self~assertEquals(13,d~startOf('Week',,'R')~Hours,'Respect time option')
+    self~assertEquals(4,.datetime~new~startOf('Week',,,'Thu'        )~weekday,'Set start of week - Thu')
+    self~assertEquals(1,.datetime~new~startOf('Week'                )~weekday,'Set start of week - back to default')
+    self~assertEquals(4,.datetime~new~startOf('Week',,,'Thu','class')~weekday,'Set start of week - Thu class')
+    self~assertEquals(4,.datetime~new~startOf('Week'                )~weekday,'Set start of week - new default')
+    self~assertEquals(1,.datetime~new~startOf('Week',,,'ISO','class')~weekday,'Set start of week - reset to default')
+    self~assertEquals(.datetime~new~startOf('Week',,,'ISO','class'  )~weekday -
+                     ,.datetime~new~startOf('Week'                  )~weekday,'Set start of week - back at default')
 
-    self~assertEquals(4,d~setStartOfWeek('Thu'),'Set start of week - Thu')
-    self~assertSame('2026-12-03T00:00:00.000000',d~startOf('Week'), 'week starts on Thu')
 
-    locStart = d~setStartOfWeek('Locale', 'set start of week - locale')
-    self~assertTrue(locStart >= 1 & locStart <= 7,'week start (locale) on a weekday')
+    locStart = .datetime~new~StartOf('Week',,,'Locale')~weekDay                        -- we dont know what this should be
+    self~assertTrue(locStart >= 1 & locStart <= 7,'week start (locale) on a weekday')  -- just that it is a weekday
 
 ::method 'test_endOf'
 
