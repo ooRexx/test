@@ -269,10 +269,11 @@ return testResult
   self~assertSame(directory() || .File~separator || name, qualify(name))
 
 ::method test_qualify_arg_device
-  select case .RexxInfo~platform~upper
-    when "WINDOWSNT"
+  select
+    -- Windows, natively or as a host (NODE on Windows): its file names say so
+    when .File~separator == "\"
       then devices = "aux", "com1", "con", "lpt1", "nul", "prn"
-    when "LINUX", "DARWIN"
+    when ("LINUX", "DARWIN")~hasItem(.RexxInfo~platform~upper)
       then devices = "/dev/console", "/dev/null", "/dev/random", "/dev/tty"
     otherwise
       devices = .Array~new(0)
@@ -284,7 +285,7 @@ return testResult
   end
 
 ::method test_qualify_arg_windows_drive
-  if .RexxInfo~platform~caselessAbbrev("WINDOWS") then do
+  if .File~separator == "\" then do -- Windows, natively or as a host
     -- qualify() should return the current directory for "d:"
     drive = filespec("drive", directory())
     self~assertSame(directory(), qualify(drive), "qualify("drive") should be" directory())
@@ -299,7 +300,7 @@ return testResult
 -- Unix-only: with HOME unset "~" ran strlen(NULL) and crashed; now it is not
 -- resolved, as "~" followed by an unknown user name is not
 ::method test_qualify_tilde_home_unset
-  if .RexxInfo~platform~caselessAbbrev("WINDOWS") then return
+  if .File~separator == "\" then return -- Windows, natively or as a host
   user = "nosuchuser" || random(100000, 999999)
   program = .TemporaryTestFile~new(self, self~getName".tmp.rex")
   program~create(.array~of( -

@@ -49,6 +49,10 @@ else
 
 ::class "File.testGroup" public subclass ooTestCase
 
+-- Windows, natively or as the host of a hosted platform (NODE on Windows):
+-- the interpreter's own file names say so
+::constant isWindows (.File~separator == "\")
+
 ::method test_relative
   fName = "test_relative"
   f = .file~new(fName)~~delete -- make sure this doesn't exist
@@ -633,7 +637,7 @@ else
 
 -- on Windows environment variables TMP, TEMP, USERPROFILE are checked in sequence
 ::method test_temporaryPath_environment_variables_windows
-  if \.RexxInfo~platform~caselessStartsWith("Windows") then
+  if \self~isWindows then
     return
 
   tmp = value("TMP", "c:\testtmp", "environment")
@@ -660,7 +664,7 @@ else
 
 -- on Unix environment variable TMPDIR is checked
 ::method test_temporaryPath_environment_variables_unix
-  if .RexxInfo~platform~caselessStartsWith("Windows") then
+  if self~isWindows then
     return
 
   tmpDir = value("TMPDIR", "/testtmpdir", "environment")
@@ -708,14 +712,14 @@ else
 
 ::method test_searchPath_one_arg
   -- we assume that the default shell is in PATH
-  shell = .RexxInfo~platform~caselessStartsWith("Windows")~?("cmd.exe", "sh")
+  shell = self~isWindows~?("cmd.exe", "sh")
   found = .File~searchPath(shell)
   self~assertIsA(found, .File)
   self~assertTrue(found~absolutePath~caselessEndsWith(shell), shell "not found in PATH")
 
 ::method test_searchPath_two_args
   -- we assume that the default shell is in PATH
-  shell = .RexxInfo~platform~caselessStartsWith("Windows")~?("cmd.exe", "sh")
+  shell = self~isWindows~?("cmd.exe", "sh")
   path = value("PATH", ,"environment")
   found = .File~searchPath(shell, path) -- PATH as a string
   self~assertIsA(found, .File)
@@ -779,7 +783,7 @@ else
 
 -- UNC path, Windows-only
 ::method test_parent_windows_unc
-  if \.RexxInfo~platform~caselessStartsWith("WINDOWS") then
+  if \self~isWindows then
     return
 
   dir = "\\localhost\c$\Program Files\WindowsPowerShell"
@@ -800,7 +804,7 @@ else
 
 -- Win32 namespaces, Windows-only
 ::method test_parent_windows_namespace
-  if \.RexxInfo~platform~caselessStartsWith("WINDOWS") then
+  if \self~isWindows then
     return
 
   -- Win32 file namespace
@@ -846,6 +850,8 @@ else
 ::method test_iscasesensitive_directory
   -- the class method returns the case sensititvity for "/" or the Windows
   -- system directory
+  -- SysSystemDirectory is native Windows's; a Windows host's "/" is as
+  -- case-insensitive
   if .RexxInfo~platform~caselessStartsWith("WINDOWS") then
     root = SysSystemDirectory()
   else
@@ -856,7 +862,7 @@ else
   -- (probably not true under all circumstances, but a good guess)
   -- we test root directory, and first directory in PATH
   firstPath = .File~new(value("PATH", , "environment")~makeArray(.File~pathSeparator)[1])
-  if ("WindowsNT", "DARWIN")~hasItem(.RexxInfo~platform) then do
+  if (self~isWindows | .RexxInfo~platform == "DARWIN") then do
     self~assertFalse(.File~isCaseSensitive, "Windows and Mac file system is expected to be case-insensitive")
     self~assertFalse(firstPath~isCaseSensitive, firstPath~string "expected to be case-insensitive")
   end
@@ -867,13 +873,13 @@ else
 
 ::method test_iscasesensitive_file
   -- test files in home directory, either $HOME, or %USERPROFILE%
-  homeDirectory = value((.RexxInfo~platform == "WindowsNT")~?("USERPROFILE", "HOME"), , "environment")
+  homeDirectory = value(self~isWindows~?("USERPROFILE", "HOME"), , "environment")
   homeFiles = .File~new(homeDirectory)~listFiles
   if homeFiles == .nil then
     return
   do file over homeFiles
     if file~isFile then do
-      if ("WindowsNT", "DARWIN")~hasItem(.RexxInfo~platform) then
+      if (self~isWindows | .RexxInfo~platform == "DARWIN") then
         self~assertFalse(file~isCaseSensitive, file~string "expected to be case-insensitive")
       else
         self~assertTrue(file~isCaseSensitive, file~string "expected to be case-sensitive")
@@ -881,7 +887,7 @@ else
   end
 
 ::method test_iscasesensitive_fsutil_windows_only
-  if \.RexxInfo~platform~caselessStartsWith("WINDOWS") then
+  if \self~isWindows then
     return
 
   -- On a recent Windows 10 with enabled Windows Subsystem for Linux, NTFS
@@ -937,6 +943,7 @@ else
 
 -- [bugs:#1724] File attributes for Windows system files cannot be read
 ::method test_system_files_windows_only
+  -- SysBootDrive is native Windows's
   if \.RexxInfo~platform~caselessStartsWith("WINDOWS") then
     return
 

@@ -58,7 +58,8 @@ return testResult
    self~assertNotSame(addr, .nil)             -- make sure something is returned
 
    -- test for default command processor
-   if .RexxInfo~platform~caselessStartsWith("Windows") then do
+   -- Windows, natively or as a host (NODE on Windows): its file names say so
+   if .File~separator == "\" then do
       self~assertSame("CMD", addr, .RexxInfo~platform "default address environment should be 'CMD'")
       end
    else do                            -- all Unix platforms should default to "sh"

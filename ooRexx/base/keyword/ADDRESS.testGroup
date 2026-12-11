@@ -47,6 +47,10 @@ else
 
 ::class "ADDRESS.testGroup" subclass ooTestCase public
 
+-- Windows, natively or as the host of a hosted platform (NODE on Windows):
+-- the interpreter's own file names say so; the shell is CMD
+::constant isWindows (.File~separator == "\")
+
 ::constant temporaryFilename "address-with.tmp"
 
 -- make sure our temporary file gets removed
@@ -70,27 +74,27 @@ else
 
 -- non-existent command (with shell messages suppressed for Windows and Unix)
 ::attribute command_not_exists get
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return "command_not_exists 2>nul"
   else
     return "command_not_exists 2>/dev/null"
 
 -- shell-internal command
 ::attribute command_shell_only get
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return ":"
   else
     return "#"
 
 -- a no-shell command that returns 0
 ::attribute command_noshell get
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return address() '/c ""'
   else
     return address() '-c ""'
 
 ::attribute rc_command_not_exists get
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return 1 -- CMD return code for an unknown command is 1
   else
     return 127 -- Unix shell return code for an unknown command is 127
@@ -269,7 +273,7 @@ else
 
 -- the initial environment should be "sh" on Unix and "cmd" on Windows
 ::method test_environment_initial
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     self~assertSame("cmd", address()~lower) -- both CMD and cmd are acceptable
   else
     self~assertSame("sh", address())
@@ -295,7 +299,7 @@ else
   self~assertSame(0, .rs)
 
 ::method test_environment_unix
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return
 
   -- on a Unix platform Rexx defines a bunch of environments
@@ -703,21 +707,21 @@ address_with ::=      'WITH' ( 'INPUT' ( 'NORMAL' | 'STEM' stem | 'STREAM' strea
 
 -- copy stdin to stdout
 ::attribute inputToOutput get
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return 'find /v ""'
   else
     return "cat"
 
 -- copy stdin to stdout ignoring blank lines
 ::attribute inputToOutputNoBlanks get
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return 'findstr "."'
   else
     return "grep ."
 
 -- copy stdin to stderr
 ::attribute inputToError get
-  if .ooRexxUnit.OSName == "WINDOWS" then
+  if self~isWindows then
     return 'find /v "" 1>&2'
   else
     return "cat 1>&2"
@@ -1253,7 +1257,6 @@ address "" self~inputToOutput with input using (instream) output using(outstream
 
 -- command handler tests
 
-::constant isWindows (.RexxInfo~platform~caselessStartsWith("Windows"))
 
 ::method set
   use strict arg command, variable = (command~translate(" ", "=")~word(2))
