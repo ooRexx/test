@@ -451,8 +451,9 @@ F H  21 .d/.h
   self~assert("../*/d", , self~noFiles)
   self~assert("../**/d", , self~noFiles)
 
-  -- brackets, Unix-only
-  if self~isUnix then do
+  -- brackets, Unix-only (a hosted platform on Windows matches names as
+  -- Windows does: .File~separator says which)
+  if .File~separator == "/" then do
     self~assert("[fd]", , ("d", "f"))
     self~assert("../sysfiletree/[fd]", , ("d", "f"))
   end
