@@ -305,4 +305,22 @@ return testResult
   self~assertSame("non-existing-file", condition("additional"))
 
 
+-- Bug #2223. A named pipe (FIFO): LINES looks ahead for data, but the character it reads
+-- must not be lost to the next read.  Unix only; nothing to test where no FIFO
+-- can be made.
+::method test_lines_fifo_keeps_data
+  if .File~separator \== "/" then return
+  fifo = "delMe.test_lines_fifo"
+  address system 'rm -f' fifo '; mkfifo' fifo
+  if rc \= 0 then return
+  address system 'printf "line1\nline2\n" >' fifo '&'
+  count = lines(fifo)
+  first = linein(fifo)
+  second = linein(fifo)
+  call stream fifo, "c", "close"
+  address system 'rm -f' fifo
+  self~assertSame(1, count)
+  self~assertSame("line1", first)
+  self~assertSame("line2", second)
+
 ::options novalue error
