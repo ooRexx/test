@@ -375,7 +375,7 @@ return testResult
 -- So, we check for root and if so fail the test case.
 ::method test_open_write_only_3274050_a
 
-  if .ooRexxUnit.OSName \== "WINDOWS" then do
+  if .File~separator \== "\" then do -- not Windows, natively or as a host
     cmd = 'id -u > /dev/null 2>&1'
     output = .array~new
     ret = issueCmd(cmd, output)
@@ -406,7 +406,7 @@ return testResult
 
 ::method test_open_write_only_3274050_b
 
-  if .ooRexxUnit.OSName \== "WINDOWS" then do
+  if .File~separator \== "\" then do -- not Windows, natively or as a host
     cmd = 'id -u > /dev/null 2>&1'
     output = .array~new
     ret = issueCmd(cmd, output)
@@ -437,7 +437,7 @@ return testResult
 
 ::method test_open_write_only_3274050_c
 
-  if .ooRexxUnit.OSName \== "WINDOWS" then do
+  if .File~separator \== "\" then do -- not Windows, natively or as a host
     cmd = 'id -u > /dev/null 2>&1'
     output = .array~new
     ret = issueCmd(cmd, output)
@@ -470,7 +470,7 @@ return testResult
 
 ::method test_open_write_only_3274050_d
 
-  if .ooRexxUnit.OSName \== "WINDOWS" then do
+  if .File~separator \== "\" then do -- not Windows, natively or as a host
     cmd = 'id -u > /dev/null 2>&1'
     output = .array~new
     ret = issueCmd(cmd, output)

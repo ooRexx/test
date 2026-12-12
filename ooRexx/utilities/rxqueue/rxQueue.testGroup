@@ -73,7 +73,8 @@ return testResult
   -- also need to test for the appropriate shell.
   os = .ooRexxUnit.OSName
   select
-    when os == 'WINDOWS' then cmd = 'cd'
+    -- Windows, natively or as a host (NODE on Windows): its file names say so
+    when .File~separator == "\" then cmd = 'cd'
     -- other platforms are expected to be Unix-like and support "pwd"
     otherwise cmd = 'pwd'
   end

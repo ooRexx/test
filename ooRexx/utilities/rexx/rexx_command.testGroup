@@ -399,7 +399,7 @@ return testResult
 ::method test_passingArgsLong1
   expose outLines
   /* one argument longer than 8192 characters, with -e */
-  if .ooRexxUnit.OSName == 'WINDOWS' then return
+  if .File~separator == "\" then return -- Windows, natively or as a host
   theCmd = 'rexx -e "say length(arg(1)) verify(arg(1), ''x'')"' 'x'~copies(20000)
   theRC = issueCmd(theCmd, outLines)
   self~assertRC(0, theRC)
@@ -409,7 +409,7 @@ return testResult
 ::method test_passingArgsLong2
   expose outLines
   /* many arguments, more than 8192 characters together, to a program file */
-  if .ooRexxUnit.OSName == 'WINDOWS' then return
+  if .File~separator == "\" then return -- Windows, natively or as a host
   showArgs = self~makeTestPgm
   args = 'ab '~copies(4000)~strip
   theCmd = 'rexx' showArgs args

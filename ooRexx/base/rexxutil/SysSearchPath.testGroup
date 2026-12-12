@@ -111,7 +111,8 @@ else
 
 ::method test_searchpath_shell
   -- sh or cmd.exe should be availabe on PATH
-  shell = .RexxInfo~platform~caselessStartsWith("Windows")~?("cmd.exe", "sh")
+  -- Windows, natively or as a host (NODE on Windows): its file names say so
+  shell = (.File~separator == "\")~?("cmd.exe", "sh")
 
   self~assertNotSame("", SysSearchPath("PATH", shell))
   self~assertNotSame("", SysSearchPath("PATH", shell, "c"))
@@ -119,7 +120,7 @@ else
 
   -- Environment variables on Unix-like systems are
   -- case-sensititve even if the file system isn't, like on Darwin
-  if .RexxInfo~platform~caselessStartsWith("windows") then
+  if .File~separator == "\" then -- Windows, natively or as a host
     return
   self~assertSame("", SysSearchPath("path", shell))
 
