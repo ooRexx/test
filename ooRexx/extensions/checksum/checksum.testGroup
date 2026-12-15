@@ -301,12 +301,6 @@ syntax:
   s.2 = .MutableBuffer~new("5")
   s.3 = .array~of("67", "89")
   self~assertSame("CBF43926", .Checksum["CRC32"]~for(s.))
-  -- missing elements are skipped, not their default value
-  t. = "default"
-  t.0 = 4
-  t.1 = "1234"
-  t.4 = "56789"
-  self~assertSame("CBF43926", .Checksum["CRC32"]~for(t.))
   u.0 = 0
   self~assertSame("00000000", .Checksum["CRC32"]~for(u.))
   -- only 1 to stem.0
@@ -314,6 +308,31 @@ syntax:
   v.1 = "123456789"
   v.2 = "more"
   self~assertSame("CBF43926", .Checksum["CRC32"]~for(v.))
+
+-- an element from 1 to stem.0 that is not set: an error, as in SysStemSort
+::method test_error_stem_missing_element
+  s.0 = 3
+  s.1 = "1234"
+  s.3 = "56789"
+  self~expectSyntax(40.924)
+  .Checksum["CRC32"]~for(s.)
+
+-- the default value of the stem is not used
+::method test_error_stem_missing_element_default
+  s. = "default"
+  s.0 = 2
+  s.1 = "1234"
+  self~expectSyntax(40.924)
+  .Checksum["CRC32"]~for(s.)
+
+::method test_error_stem_dropped_element
+  s. = "default"
+  s.0 = 2
+  s.1 = "1234"
+  s.2 = "56789"
+  drop s.2
+  self~expectSyntax(40.924)
+  .Checksum["CRC32"]~for(s.)
 
 ::method test_error_stem_no_count
   s.1 = "a"
