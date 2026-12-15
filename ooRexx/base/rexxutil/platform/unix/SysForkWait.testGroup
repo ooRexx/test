@@ -1,0 +1,87 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+-- Unix, and a host (Node.js, a browser, a JVM), which has Unix's functions
+group~restrictOS(group~knownOSes~difference(.set~of("WINDOWS")))
+group~add(.SysForkWait.testGroup)
+if group~isAutomatedTest then
+  return group
+else
+  return group~suite~execute~~print
+
+::requires 'ooTest.frm'
+::class SysForkWait.testGroup subclass ooTestCase public
+
+/* SysFork and SysWait: a child process, and its exit status.  A WebAssembly
+   program can have neither, so its builds do not have the functions.  (This
+   group is not called SysFork: where names of files have no case, CALL SysFork
+   would find this very file, when there is no such function.) */
+
+::method test_not_in_a_host
+  if \.ooRexxUnit.isHosted then return
+  self~assertSame(1, rxFuncQuery("SysFork"))
+  self~assertSame(1, rxFuncQuery("SysWait"))
+
+::method test_fork_not_in_a_host
+  if \.ooRexxUnit.isHosted then return
+  self~expectSyntax(43.1) -- Could not find routine
+  call SysFork
+
+::method test_wait_not_in_a_host
+  if \.ooRexxUnit.isHosted then return
+  self~expectSyntax(43.1) -- Could not find routine
+  call SysWait
+
+-- in a process of its own, and not in the one that runs the tests
+::method test_fork_and_wait
+  if .ooRexxUnit.isHosted then return
+  program = .TemporaryTestFile~new(self, "test_fork.tmp.rex")~create(.array~of( -
+    "child = SysFork()", -
+    "if child == 0 then exit 3", -
+    "status = SysWait()", -
+    "say (child > 0) status"))
+  address "" "rexx" program~quotedName with output stem out. error stem err.
+  program~delete
+  self~assertSame(1, out.0)
+  -- the status as wait() gives it: the exit code is in its second byte
+  self~assertSame("1" 3 * 256, out.1)
+
+
+::options novalue syntax

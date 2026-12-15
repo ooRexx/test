@@ -1,0 +1,90 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.SysGetErrorText.testGroup)
+if group~isAutomatedTest then
+  return group
+else
+  return group~suite~execute~~print
+
+::requires 'ooTest.frm'
+::class SysGetErrorText.testGroup subclass ooTestCase public
+
+-- the texts are those of the codes that the functions return: Windows' on
+-- Windows, also below a host (Node.js), and Unix's otherwise
+::constant isWindows (.File~separator == "\")
+
+::method test_no_arg
+  self~expectSyntax(88.901) -- Missing argument; argument 1 is required
+  call SysGetErrorText
+
+-- these two have the same text in the C library of every Unix
+::method test_unix
+  if self~isWindows then return
+  self~assertSame("No such file or directory", SysGetErrorText(2))
+  self~assertSame("Permission denied", SysGetErrorText(13))
+
+-- the code that a function returns
+::method test_unix_returned_code
+  if self~isWindows then return
+  self~assertSame("No such file or directory", SysGetErrorText(SysRmDir("does-not-exist")))
+
+-- "net helpmsg" shows the texts too, in the language of the system
+::method test_windows
+  if \self~isWindows then return
+  do code over 2, 3, 5, 32, 87, 123, 145, 183, 267
+    address "" "net helpmsg" code with output stem out. error stem err.
+    if rc \= 0 then iterate
+    text = ""
+    do i = 1 to out.0
+      text = text out.i
+    end
+    self~assertSame(text~space, SysGetErrorText(code)~space, "error" code)
+  end
+
+::method test_windows_returned_code
+  if \self~isWindows then return
+  code = SysFileDelete("does-not-exist")
+  self~assertSame(2, code)
+  self~assertSame(SysGetErrorText(2), SysGetErrorText(code))
+  self~assertNotSame(SysGetErrorText(5), SysGetErrorText(code))
+
+
+::options novalue syntax

@@ -37,7 +37,8 @@
 /*----------------------------------------------------------------------------*/
 parse source . . fileSpec
 group = .TestGroup~new(fileSpec)
-group~restrictOS("UNIX")
+-- Unix, and a host (Node.js, a browser, a JVM), which has Unix's functions
+group~restrictOS(group~knownOSes~difference(.set~of("WINDOWS")))
 group~add(.SysGetKey.testGroup)
 if group~isAutomatedTest then
   return group
@@ -53,9 +54,10 @@ else
 -- process, which sends the signal to itself; should it hang, it is killed
 -- after some seconds, and the output is not the expected one.
 
--- no processes or signals in a WebAssembly host
+-- Of the hosts (a browser, a JVM...) only Node.js has processes, signals and
+-- a terminal, and on Windows not those of Unix
 ::method noProcesses private
-  return .ooRexxUnit.isHosted
+  return .File~separator == "\" | (.ooRexxUnit.isHosted & .ooRexxUnit.OSName \== "NODE")
 
 -- the program: its first lines, and the helper SIGNALAFTER
 ::method program private
@@ -114,7 +116,7 @@ else
     "rexx" program~quotedName, -
     "b=`settings`", -
     'if [ "$a" = "$b" ]; then echo =restored; else echo =changed $a, $b; fi'))
-  if .RexxInfo~platform~caselessEquals("LINUX") then
+  if SysVersion()~word(1)~caselessEquals("LINUX") then -- also below a host
     script = 'script -qec "sh' command~string'" /dev/null'
   else
     script = 'script -q /dev/null sh' command~string
@@ -169,6 +171,17 @@ else
     "say '=key ['key']'"), "k")
   if actual == .nil then return
   self~assertSame("key [k],restored", actual)
+
+-- the key arrives when it is typed, after two seconds at most, and not with
+-- the end of the input, three seconds later
+::method test_key_without_enter
+  if self~noProcesses then return
+  actual = self~runOnTerminal(.array~of( -
+    "call time 'R'", -
+    "key = SysGetKey('NOECHO')", -
+    "say '=key ['key']' (time('E') < 4)"), "k")
+  if actual == .nil then return
+  self~assertSame("key [k] 1,restored", actual)
 
 ::method test_signal_after_getkey_on_terminal
   if self~noProcesses then return

@@ -1,0 +1,211 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+-- Windows, and a host that runs on Windows (Node.js), which answers the same
+group~restrictOS("WINDOWS NODE")
+group~add(.SysFileErrors.testGroup)
+if group~isAutomatedTest then
+  return group
+else
+  return group~suite~execute~~print
+
+::requires 'ooTest.frm'
+::class SysFileErrors.testGroup subclass ooTestCase public
+
+/* The codes that RexxUtil's file functions return on Windows, where the group
+   SysFileXXX only asks whether they fail, and what is there afterwards. */
+
+::constant isWindows (.File~separator == "\")
+
+-- each test works in a directory of its own, the current one; not in the
+-- temporary path, whose contents other groups look at
+::method setUp
+  expose current scratch
+  if \self~isWindows then return
+  current = directory()
+  scratch = SysTempFileName(filespec("L", self~class~package~name)"sysfileerrors?????")
+  call SysMkDir scratch
+  call directory scratch
+  call charout "file", "hello"
+  call charout "file"
+  call SysMkDir "dir"
+
+::method tearDown
+  expose current scratch
+  if \self~isWindows then return
+  call directory current
+  address "" 'rmdir /s /q "'scratch'"' with output stem out. error stem err.
+
+-- the names in the directory, as they are stored
+::method names private
+  call SysFileTree "*", "found.", "BO"
+  names = .array~new
+  do i = 1 to found.0
+    names~append(filespec("N", found.i))
+  end
+  return names~sort~makeString("L", " ")
+
+::method test_mkdir
+  if \self~isWindows then return
+  self~assertSame(0, SysMkDir("new"))
+  self~assertSame(183, SysMkDir("new"))          -- ERROR_ALREADY_EXISTS
+  self~assertSame(183, SysMkDir("file"))
+  self~assertSame(3, SysMkDir("none\new"))       -- ERROR_PATH_NOT_FOUND
+  self~assertSame(123, SysMkDir("a?b"))          -- ERROR_INVALID_NAME
+
+::method test_rmdir
+  if \self~isWindows then return
+  call charout "dir\inside", "x"
+  call charout "dir\inside"
+  self~assertSame(145, SysRmDir("dir"))          -- ERROR_DIR_NOT_EMPTY
+  self~assertSame(0, SysFileDelete("dir\inside"))
+  self~assertSame(0, SysRmDir("dir"))
+  self~assertSame(2, SysRmDir("dir"))            -- ERROR_FILE_NOT_FOUND
+  self~assertSame(267, SysRmDir("file"))         -- ERROR_DIRECTORY
+  self~assertSame("file", self~names)
+
+::method test_delete
+  if \self~isWindows then return
+  self~assertSame(2, SysFileDelete("none"))
+  self~assertSame(3, SysFileDelete("none\file"))
+  self~assertSame(5, SysFileDelete("dir"))       -- ERROR_ACCESS_DENIED
+  self~assertSame(123, SysFileDelete("a?b"))
+  self~assertSame(0, SysFileDelete("file"))
+  self~assertSame("dir", self~names)
+
+-- a file that is open in a stream
+::method test_open_file
+  if \self~isWindows then return
+  stream = .Stream~new("file")
+  stream~open("read")
+  stream~charIn
+  deleted = SysFileDelete("file")
+  moved = SysFileMove("file", "moved")
+  stream~close
+  self~assertSame(32, deleted)                   -- ERROR_SHARING_VIOLATION
+  self~assertSame(32, moved)
+  self~assertSame("dir file", self~names)
+
+::method test_copy
+  if \self~isWindows then return
+  self~assertSame(2, SysFileCopy("none", "copy"))
+  self~assertSame(3, SysFileCopy("file", "none\copy"))
+  self~assertSame(5, SysFileCopy("file", "dir"))
+  self~assertSame(32, SysFileCopy("file", "file"))
+  self~assertSame(123, SysFileCopy("f*", "copy"))
+  self~assertSame("dir file", self~names)
+
+-- a directory is not copied, and nothing is left in its place
+::method test_copy_directory
+  if \self~isWindows then return
+  self~assertSame(5, SysFileCopy("dir", "copy"))
+  self~assertSame("dir file", self~names)
+
+::method test_move
+  if \self~isWindows then return
+  call SysFileCopy "file", "other"
+  self~assertSame(2, SysFileMove("none", "new"))
+  self~assertSame(2, SysFileMove("none", "file")) -- also if the target exists
+  self~assertSame(3, SysFileMove("file", "none\new"))
+  self~assertSame(183, SysFileMove("file", "other"))
+  self~assertSame(183, SysFileMove("file", "dir"))
+  self~assertSame("dir file other", self~names)
+
+-- to its own name, also in another case
+::method test_move_to_itself
+  if \self~isWindows then return
+  self~assertSame(0, SysFileMove("file", "file"))
+  self~assertSame(0, SysFileMove("file", "FILE"))
+  self~assertSame(0, SysFileMove("dir", "DIR"))
+  self~assertTrue(SysIsFile("file"))
+  self~assertTrue(SysIsFileDirectory("dir"))
+
+-- a junction is a directory for SysFileDelete, and SysRmDir removes it alone
+::method test_junction
+  if \self~isWindows then return
+  address "" "mklink /j junction dir" with output stem out. error stem err.
+  if \SysFileExists("junction") then return
+  self~assertTrue(SysIsFileLink("junction"))
+  self~assertTrue(SysIsFileDirectory("junction"))
+  self~assertSame(5, SysFileDelete("junction"))
+  self~assertTrue(SysFileExists("junction"))
+  self~assertSame(0, SysRmDir("junction"))
+  self~assertSame("dir file", self~names)
+
+-- symbolic links need a privilege, or the developer mode
+::method test_symbolic_links
+  if \self~isWindows then return
+  address "" "mklink link file" with output stem out. error stem err.
+  address "" "mklink broken none" with output stem out. error stem err.
+  if \SysIsFileLink("link") then return
+  self~assertTrue(SysFileExists("link"))
+  self~assertFalse(SysIsFile("link"))
+  self~assertTrue(SysFileExists("broken"))       -- the link is there
+  self~assertTrue(SysIsFileLink("broken"))
+  self~assertSame(0, SysFileDelete("broken"))
+  self~assertSame(0, SysFileDelete("link"))
+  self~assertSame("dir file", self~names)
+
+::method test_set_invalid_date
+  if \self~isWindows then return
+  before = SysGetFileDateTime("file")
+  self~assertSame(-1, SysSetFileDateTime("file", "2001-13-03"))
+  self~assertSame(before, SysGetFileDateTime("file"))
+
+-- the creation time stays when the time of the last change is set
+::method test_creation_time
+  if \self~isWindows then return
+  created = SysGetFileDateTime("file", "C")
+  self~assertSame(19, created~length, created)
+  self~assertTrue(created >> "2026", created)    -- yyyy-mm-dd hh:mm:ss
+  self~assertSame(0, SysSetFileDateTime("file", "2001-02-03", "04:05:06"))
+  self~assertSame("2001-02-03 04:05:06", SysGetFileDateTime("file", "W"))
+  self~assertSame(created, SysGetFileDateTime("file", "C"))
+
+-- with its output in a pipe there is no console to clear: nothing is written
+::method test_cls_without_console
+  if \self~isWindows then return
+  program = .TemporaryTestFile~new(.File~new(directory()), "cls.rex")~create("say '['SysCls()']'")
+  address "" "rexx" program~quotedName with output stem out. error stem err.
+  self~assertSame(1, out.0)
+  self~assertSame("[6]", out.1)                  -- ERROR_INVALID_HANDLE
+
+
+::options novalue syntax

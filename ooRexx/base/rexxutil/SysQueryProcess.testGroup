@@ -1,0 +1,206 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+group~add(.SysQueryProcess.testGroup)
+if group~isAutomatedTest then
+  return group
+else
+  return group~suite~execute~~print
+
+::requires 'ooTest.frm'
+::class SysQueryProcess.testGroup subclass ooTestCase public
+
+/* SysQueryProcess and SysSetPriority.  What they answer is compared with what
+   the system shows, or with what the program does: a port may have a C
+   library whose functions answer constants. */
+
+-- Windows, natively or as the system below a host
+::constant isWindows (.File~separator == "\")
+-- of the hosts, Node.js tells these things; another may not (error 40.1)
+::constant isNode (.ooRexxUnit.OSName == "NODE")
+
+-- run a program in a process of its own; returns its output, its lines
+-- separated by commas, or .nil if this host cannot run commands (a browser)
+::method run private
+  use strict arg lines
+  if \self~hasCommands then return .nil
+  program = .TemporaryTestFile~new(self, self~getName~lower || ".tmp.rex")~create(lines)
+  address "" "rexx" program~quotedName with output stem out. error stem err.
+  program~delete
+  output = .array~new
+  do i = 1 to out.0
+    output~append(out.i)
+  end
+  do i = 1 to err.0
+    output~append(err.i)
+  end
+  return output~makeString("L", ",")
+
+::method hasCommands private
+  if \.ooRexxUnit.isHosted then return .true
+  out.0 = 0
+  address "" "echo ok" with output stem out. error stem err.
+  return out.0 > 0
+
+-- an option's answer; .nil if a host does not have it
+::method query private
+  use strict arg option
+  do
+    return SysQueryProcess(option)
+  catch c = syntax
+    if c~code == 40.1, .ooRexxUnit.isHosted, \self~isNode then return .nil
+    raise propagate
+  end
+
+-- seconds of processor time, from "... Kernel: h:mm:ss:mmm  User: h:mm:ss:mmm"
+::method processorTime private
+  answer = self~query("PTIME")
+  if answer == .nil then return .nil
+  parse var answer "Kernel:" kh ":" km ":" ks ":" kf . "User:" uh ":" um ":" us ":" uf .
+  return (kh + uh) * 3600 + (km + um) * 60 + ks + us + (kf + uf) / 1000
+
+::method test_pid
+  self~assertTrue(SysQueryProcess("PID")~dataType("W"))
+  self~assertSame(SysQueryProcess("PID"), SysQueryProcess())
+  self~assertSame(SysQueryProcess("PID"), SysQueryProcess("pid"))
+
+::method test_invalid_option
+  self~expectSyntax(40.1)
+  call SysQueryProcess "nonsense"
+
+-- the parent of a command is this process
+::method test_pid_is_this_process
+  if self~isWindows | \self~hasCommands then return
+  address "" "echo $PPID" with output stem out.
+  self~assertEquals(out.1, SysQueryProcess("PID"))
+
+::method test_ppid_is_the_parent
+  if self~isWindows | \self~hasCommands then return
+  pid = SysQueryProcess("PID")
+  address "" "ps -o ppid= -p" pid with output stem out. error stem err.
+  if rc \= 0 | out.0 = 0 then return -- no ps(1), or not this one
+  self~assertEquals(out.1, SysQueryProcess("PPID"))
+
+-- the group is the one that ps(1) shows; in a process of its own, which is of
+-- the same group as its parent
+::method test_pgid
+  if self~isWindows then return
+  output = self~run(.array~of( -
+    "group = SysQueryProcess('PGID')", -
+    "address '' 'ps -o pgid= -p' SysQueryProcess('PID') with output stem out. error stem err.", -
+    "if rc = 0, out.0 > 0 then say group out.1~strip", -
+    "else say group group"))
+  if output == .nil then return
+  parse var output group real
+  self~assertTrue(group > 0, "PGID is" group)
+  self~assertSame(real, group)
+
+-- the processor time is that of this process: it grows as the program works
+::method test_ptime_grows
+  before = self~processorTime
+  if before == .nil then return
+  call time "R"
+  do until self~processorTime > before + 0.2 | time("E") > 30
+    do i = 1 to 20000
+      x = i * 2
+    end
+  end
+  self~assertTrue(self~processorTime > before + 0.2, "PTIME was" before", and is" self~processorTime)
+
+-- but not while it sleeps (a port could answer the time of the clock)
+::method test_ptime_is_not_the_clock
+  before = self~processorTime
+  if before == .nil then return
+  call SysSleep 2
+  used = self~processorTime - before
+  self~assertTrue(used < 1.5, "PTIME grew by" used "in two idle seconds")
+
+-- native ooRexx for Windows does not have PMEM
+::method test_pmem
+  if self~isWindows, \.ooRexxUnit.isHosted then return
+  answer = self~query("PMEM")
+  if answer == .nil then return
+  parse var answer name size
+  self~assertSame("Max_Memory_RSS:", name)
+  self~assertTrue(size > 1000, "PMEM is" answer)
+
+::method test_pprio
+  priority = self~query("PPRIO")
+  if priority == .nil then return
+  if self~isWindows then
+    self~assertTrue("NORMAL IDLE HIGH REALTIME UNKNOWN"~containsWord(priority), "PPRIO is" priority)
+  else
+    self~assertTrue(priority~dataType("W") & priority >= -20 & priority <= 20, "PPRIO is" priority)
+
+-- SysSetPriority, in another process: an ordinary user can lower a
+-- priority, but not raise it again
+::method test_set_priority_unix
+  if self~isWindows then return
+  if .ooRexxUnit.isHosted, \self~isNode then return
+  -- -19 is nice 19, the lowest priority
+  self~assertSame("0 19", self~run(.array~of("say SysSetPriority(, -19) SysQueryProcess('PPRIO')")))
+
+-- the system sees it
+::method test_set_priority_unix_ps
+  if self~isWindows then return
+  if .ooRexxUnit.isHosted, \self~isNode then return
+  output = self~run(.array~of( -
+    "call SysSetPriority , -19", -
+    "address '' 'ps -o ni= -p' SysQueryProcess('PID') with output stem out. error stem err.", -
+    "if rc = 0, out.0 > 0 then say out.1~strip", -
+    "else say 'no ps'"))
+  if output == "no ps" then return
+  self~assertSame("19", output)
+
+::method test_set_priority_windows
+  if \self~isWindows then return
+  if .ooRexxUnit.isHosted, \self~isNode then return
+  self~assertSame("0 IDLE,0 NORMAL,0 IDLE", self~run(.array~of( -
+    "say SysSetPriority('IDLE', 'NORMAL') SysQueryProcess('PPRIO')", -
+    "say SysSetPriority('NORMAL', 0) SysQueryProcess('PPRIO')", -
+    "say SysSetPriority(0, 0) SysQueryProcess('PPRIO')")))
+
+::method test_set_priority_invalid_class
+  if \self~isWindows then return
+  self~expectSyntax(40.1)
+  call SysSetPriority "REGULAR", 0
+
+
+::options novalue syntax

@@ -1,0 +1,115 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+
+parse source . . fileSpec
+group = .TestGroup~new(fileSpec)
+-- Unix, and a host (Node.js, a browser, a JVM), which has Unix's functions
+group~restrictOS(group~knownOSes~difference(.set~of("WINDOWS")))
+group~add(.SysMkDir.testGroup)
+if group~isAutomatedTest then
+  return group
+else
+  return group~suite~execute~~print
+
+::requires 'ooTest.frm'
+::class SysMkDir.testGroup subclass ooTestCase public
+
+/* The permissions of new directories and files: those of the umask of the
+   process.  In a shell of its own, which sets the umask. */
+
+-- create a directory and a file with a umask; returns their permissions as
+-- ls shows them, .nil if it cannot be done
+::method create private
+  use strict arg umask, mode = ""
+  if .File~separator == "\" then return .nil -- a host on Windows
+  if .ooRexxUnit.isHosted then do
+    out.0 = 0
+    address "" "echo ok" with output stem out. error stem err.
+    if out.0 = 0 then return .nil            -- a browser: no commands
+  end
+  directory = .TemporaryTestDirectory~new(self, "test_mkdir_mode.tmp")~create
+  subdirectory = .File~new("d", directory)~absolutePath
+  file = .File~new("f", directory)~absolutePath
+  program = .TemporaryTestFile~new(directory, "create.rex")~create(.array~of( -
+    "parse arg directory ',' file ',' mode", -
+    "if mode == '' then say SysMkDir(directory)", -
+    "else say SysMkDir(directory, mode)", -
+    "call lineout file, 'x'"))
+  shell = .TemporaryTestFile~new(directory, "create.sh")~create(.array~of( -
+    "umask" umask, -
+    "rexx" program~quotedName '"'subdirectory","file","mode'"', -
+    "ls -ld '"subdirectory"' '"file"'"))
+  address "" "sh" shell~quotedName with output stem out. error stem err.
+  call SysRmDir subdirectory
+  call SysFileDelete file
+  program~delete
+  shell~delete
+  directory~delete
+  self~assertSame(3, out.0, "output:" out.1)
+  self~assertSame("0", out.1)
+  return out.2~left(10) out.3~left(10)
+
+::method test_umask_022
+  modes = self~create("022")
+  if modes == .nil then return
+  self~assertSame("drwxr-xr-x -rw-r--r--", modes)
+
+-- a group that may write: not the usual umask
+::method test_umask_002
+  modes = self~create("002")
+  if modes == .nil then return
+  self~assertSame("drwxrwxr-x -rw-rw-r--", modes)
+
+::method test_umask_077
+  modes = self~create("077")
+  if modes == .nil then return
+  self~assertSame("drwx------ -rw-------", modes)
+
+-- SysMkDir's second argument: the mode, in decimal, less the umask
+::method test_mode
+  modes = self~create("022", 448) -- octal 700
+  if modes == .nil then return
+  self~assertSame("drwx------", modes~word(1))
+
+::method test_mode_less_umask
+  modes = self~create("027", 511) -- octal 777
+  if modes == .nil then return
+  self~assertSame("drwxr-x---", modes~word(1))
+
+
+::options novalue syntax
