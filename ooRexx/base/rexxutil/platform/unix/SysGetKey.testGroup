@@ -86,9 +86,9 @@ else
   program~delete
   return output~makeString("L", ",")
 
--- does the signal raise HALT without SysGetKey?  It does not when the tests
--- run with SIGHUP ignored (nohup, or a service): the interpreter then sets no
--- signal handlers, and there is nothing to test
+-- does the signal raise HALT without SysGetKey?  It does not when it was
+-- already ignored when the tests started (SIGHUP under nohup, for example):
+-- then there is nothing to test
 ::method haltWorks private
   use strict arg signal
   return self~runWithoutTerminal(.array~of( -
