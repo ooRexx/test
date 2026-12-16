@@ -130,6 +130,27 @@ else
   sem~reset
   self~assertFalse(sem~isPosted)
 
+-- bug #2248: a wait that ended exactly on a whole second answered "posted" at
+-- once.  It shows where the clock counts milliseconds, as under Node
+::method test_wait_until_a_whole_second
+  if \.ooRexxUnit.isHosted then return
+  sem = .EventSemaphore~new
+  -- time() and the semaphore may read two clocks that differ in 1 ms (Node on
+  -- Windows, in some processes): k is that difference
+  do k over 0, 1, -1, 0, 1, -1
+    wait = 980000 - time("L")~right(6)
+    if wait < 0 then wait += 1000000
+    call SysSleep wait / 1000000
+    -- as soon as a millisecond begins, wait for what is left of the second.
+    -- (Multiples of 4 ms: under Node only those hit the second exactly)
+    ms = time("L")~substr(10, 3)
+    do until ms \== last, (ms - k) // 4 == 0
+      last = ms
+      ms = time("L")~substr(10, 3)
+    end
+    self~assertFalse(sem~wait((1000 - ms + k) / 1000), "k =" k)
+  end
+
 ::method test_wait_concurrent unguarded
   expose sem step
 
