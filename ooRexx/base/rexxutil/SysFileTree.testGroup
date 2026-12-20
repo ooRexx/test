@@ -63,7 +63,8 @@ else
 ::constant isWindows (.File~separator == "\")
 ::constant isUnix (\self~isWindows)
 -- to retrieve access attributes on Unix we need rxunixsys SysStat()
--- we load it here, silently failing when on Windows
+-- we load it here, silently failing when on Windows, and on the hosts (NODE,
+-- BROWSER, JAVA), which do not have it
 ::constant unixExtensions (.context~package~loadLibrary("rxunixsys"))
 
 -- the base of our test tree which we use as our current directory
@@ -684,8 +685,17 @@ lh: 2019-12-08 17:23:31                     4  A----  C:\Users\USER\sysfiletree\
 
 ::method attribute
   use strict arg file
-  if self~isUnix then
+  if self~isUnix, self~unixExtensions then
     return SysStat(file~absolutePath, "permissions")
+
+  -- a host without rxunixsys: LS, if there are commands (not in a browser);
+  -- if not, we cannot tell the attributes: return .nil, and the caller does
+  -- not check them
+  if self~isUnix then do
+    address "path" 'ls -ldL "'file~absolutePath'"' with output stem ls. error stem err.
+    if ls.0 = 0 then return .nil
+    return ls.1~left(10)
+  end
 
   -- on Windows we don't seem to have a way to retrieve the archive or
   -- system bit of a file .. we need to resort to the ATTRIB command
