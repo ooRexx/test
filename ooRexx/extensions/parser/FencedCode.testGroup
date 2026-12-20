@@ -62,6 +62,7 @@
 /* 20261204         The texts of the errors are those of SYNTAX 88.934        */
 /*                  ("Invalid &1 "&2""), 88.935 and 98.958 (bug #2203); a     */
 /*                  test for a number out of range                            */
+/* 20261220         A test that block ids start again with each document      */
 /*                                                                            */
 /******************************************************************************/
 
@@ -321,6 +322,17 @@ Else
   self~assertEquals('test.md: Invalid option "bogus" in the default options', -
     error~description)
   self~assertEquals("", error~line)
+
+::Method test_block_ids_start_again_with_each_document
+  -- One process may build many documents (a batch of md2html; mod_orx):
+  -- each call of FencedCode starts at rx1
+  source = .Array~of("```rexx", "Say 1", "```", "", "```rexx", "Say 2", "```")
+  Loop 2
+    html = FencedCode("test.md", source)~makeString("L", " ")
+    self~assertTrue(html~pos('id="rx1"') > 0, "The first block is rx1")
+    self~assertTrue(html~pos('id="rx2"') > 0, "The second block is rx2")
+    self~assertEquals(0, html~pos('id="rx3"'), "There is no rx3")
+  End
 
 ::Method test_number_out_of_range
   -- SYNTAX 88.935, as a DocumentError, at the line of the fence (bug #2203)
