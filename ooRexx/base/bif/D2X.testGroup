@@ -265,4 +265,16 @@ return testResult
     self~assertSame("", D2X(12,0))
 
 
+-- a number with a very small exponent crashed the interpreter
+::method "test_very_small_exponent"
+    self~expectSyntax(93.928)
+    self~assertSame("", D2X("1E-999999999"))
+
+::method "test_very_small_exponent_length"
+    self~expectSyntax(93.928)
+    self~assertSame("", D2X("-1E-999999999", 4))
+
+::method "test_zero_very_small_exponent"
+    self~assertSame("0", D2X("0E-999999999"))
+
 ::options novalue error
