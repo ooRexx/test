@@ -170,3 +170,15 @@ return testResult
     self~expectSyntax(40.12)
     x = translate('abcdef ',,,'$',1, 0.5)
 
+-- a null string given as the input table has no characters: nothing is translated,
+-- however the null string was obtained, and only an omitted table is the default one
+::method "test_null_input_table"
+    nulls = .array~of("", "abc"~substr(1, 0), "a"~delStr(1), "  "~strip, .mutableBuffer~new~string)
+    do null over nulls
+        self~assertSame("abc", translate("abc", "xyz", null))
+        self~assertSame("abc", translate("abc", , null))
+        self~assertSame("abc", translate("abc", , null, "?"))
+        self~assertSame("abc", translate("abc", "xyz", null, "?", 2, 1))
+    end
+    self~assertSame("???", translate("abc", "xyz", , "?"))
+    self~assertSame("???", translate("abc", "", , "?"))

@@ -164,3 +164,16 @@ return testResult
 ::method testStart08
     self~expectSyntax(93.923)
     x = .mutablebuffer~new('abcdef ')~translate(,,'$',1, 0.5)
+
+-- a null string given as the input table has no characters: nothing is translated,
+-- however the null string was obtained, and only an omitted table is the default one
+::method "test_null_input_table"
+    nulls = .array~of("", "abc"~substr(1, 0), "a"~delStr(1), "  "~strip, .mutableBuffer~new~string)
+    do null over nulls
+        self~assertSame("abc", .mutableBuffer~new("abc")~translate("xyz", null)~string)
+        self~assertSame("abc", .mutableBuffer~new("abc")~translate(, null)~string)
+        self~assertSame("abc", .mutableBuffer~new("abc")~translate(, null, "?")~string)
+        self~assertSame("abc", .mutableBuffer~new("abc")~translate("xyz", null, "?", 2, 1)~string)
+    end
+    self~assertSame("???", .mutableBuffer~new("abc")~translate("xyz", , "?")~string)
+    self~assertSame("???", .mutableBuffer~new("abc")~translate("", , "?")~string)
