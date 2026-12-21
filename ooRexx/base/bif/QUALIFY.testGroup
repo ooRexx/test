@@ -284,6 +284,19 @@ return testResult
     self~assertSame(device, qualify(device), "qualify("device") should be '"device"'")
   end
 
+-- the prefix "\\.\" stays if it was given, also when written with forward slashes
+::method test_qualify_arg_device_prefix
+  if \.RexxInfo~platform~caselessStartsWith("Windows") then return
+  do device over "nul", "COM10", "pipe\ooRexx-test-no-such-pipe"
+    expected = "\\.\"device
+    do prefix over "\\.\", "//./", "\\./", "/\.\"
+      name = prefix || device
+      self~assertSame(expected, qualify(name), "qualify("name")")
+      name = prefix || device~translate("/", "\")
+      self~assertSame(expected, qualify(name), "qualify("name")")
+    end
+  end
+
 ::method test_qualify_arg_windows_drive
   if .File~separator == "\" then do -- Windows, natively or as a host
     -- qualify() should return the current directory for "d:"

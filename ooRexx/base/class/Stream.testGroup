@@ -2952,6 +2952,18 @@ notready:
   call stream pipe, "c", "close"
   self~assertSame("line1", line)
 
+-- Windows takes //./pipe/name for \\.\pipe\name
+::method test_named_pipe_forward_slashes
+  if \.RexxInfo~platform~caselessStartsWith("Windows") then return
+  pipe = self~pipeServer("write")
+  if pipe == "" then return
+  stream = .Stream~new(pipe~translate("/", "\"))
+  self~assertSame(pipe, stream~qualify)
+  self~assertSame(pipe, stream~query("exists"))
+  self~assertSame("READY:", stream~open("read"))
+  self~assertSame("line1", stream~linein)
+  self~assertSame("READY:", stream~close)
+
 ::method test_named_pipe_open_write
   if \self~hasNamedPipes then return
   self~namedPipeWrite("write")
