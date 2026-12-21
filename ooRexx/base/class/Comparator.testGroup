@@ -126,6 +126,25 @@ return testResult
   self~assertSame(-1, c~compare("XXXAB", "xxxabcxxx"))
   self~assertSame(1, c~compare("xxxABCxxx", "XXXab"))
 
+-- characters above '7F'x sort after all the ASCII ones, as in Comparator
+::method TestCaselessComparatorsAbove7F
+  c = .CaselessComparator~new
+  self~assertSame(1, c~compare("E9"x, "z"))
+  self~assertSame(-1, c~compare("Z", "E9"x))
+
+  c = .CaselessDescendingComparator~new
+  self~assertSame(-1, c~compare("E9"x, "z"))
+  self~assertSame(1, c~compare("Z", "E9"x))
+
+  c = .CaselessColumnComparator~new(4, 3)
+  self~assertSame(1, c~compare("xxx" || "E9"x, "XXXz"))
+  self~assertSame(-1, c~compare("xxxZ", "XXX" || "E9"x))
+
+  expected = .Array~of("beta", "Casa", "zeta", "E1"x || "rea")
+  a = .Array~of("zeta", "E1"x || "rea", "Casa", "beta")
+  self~assertEquals(expected~toString, a~copy~sortWith(.CaselessComparator~new)~toString)
+  self~assertEquals(expected~toString, a~copy~stableSortWith(.CaselessComparator~new)~toString)
+
 ::method TestInvertingComparator
   c = .InvertingComparator~new(.Comparator~new)
   self~assertSame(0, c~compare("abc", "abc"))

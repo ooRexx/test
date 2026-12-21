@@ -330,6 +330,23 @@ return testResult
   end
 
 
+-- characters above '7F'x sort after all the ASCII ones, also ignoring case
+::method test_ignore_case_above_7F
+  self~of(expected., "beta", "Casa", "zeta", "E1"x || "rea")
+  self~of(test., "zeta", "E1"x || "rea", "Casa", "beta")
+  self~assertEquals(0, SysStemSort("test.", "A", "I"))
+  self~verifySeq(expected., test.)
+
+  self~of(expected., "E1"x || "rea", "zeta", "Casa", "beta")
+  self~assertEquals(0, SysStemSort("test.", "D", "I"))
+  self~verifySeq(expected., test.)
+
+  -- by columns
+  self~of(expected., "2b", "4C", "1z", "3" || "E1"x)
+  self~of(test., "1z", "2b", "3" || "E1"x, "4C")
+  self~assertEquals(0, SysStemSort("test.", "A", "I", , , 2, 2))
+  self~verifySeq(expected., test.)
+
 ::method 'testSortRange'
 
   self~of(a., 'c', 'b', 'a', 'f', 'd', 'e')
