@@ -286,7 +286,7 @@ return testResult
 
 -- the prefix "\\.\" stays if it was given, also when written with forward slashes
 ::method test_qualify_arg_device_prefix
-  if \.RexxInfo~platform~caselessStartsWith("Windows") then return
+  if .File~separator \== "\" then return -- not Windows, natively or as a host
   do device over "nul", "COM10", "pipe\ooRexx-test-no-such-pipe"
     expected = "\\.\"device
     do prefix over "\\.\", "//./", "\\./", "/\.\"
