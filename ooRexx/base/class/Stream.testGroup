@@ -2954,8 +2954,7 @@ notready:
 
 -- Windows takes //./pipe/name for \\.\pipe\name
 ::method test_named_pipe_forward_slashes
-  -- native Windows, and JAVA on Windows
-  if \(.RexxInfo~platform~caselessStartsWith("Windows") | (.RexxInfo~platform == "JAVA" & .File~separator == "\")) then return
+  if \self~hasNamedPipes then return
   pipe = self~pipeServer("write")
   if pipe == "" then return
   stream = .Stream~new(pipe~translate("/", "\"))
