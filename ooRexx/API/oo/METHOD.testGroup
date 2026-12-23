@@ -451,6 +451,15 @@ return .ooTestResult~new(5)~~addException(err)
   self~expectSyntax('88.907')
   tester~TestInt64Arg('-9223372036854775809')
 
+-- bug #2314: a number between -1 and 0 that rounds to -1 lost its sign
+::method test_negative_rounds_to_minus_1
+  tester = .METHODtester~new
+  nines = '9'~copies(25)
+  self~assertSame(-1, tester~TestInt64Arg('-0.'nines))
+  self~assertSame(1, tester~TestInt64Arg('0.'nines))
+  self~assertSame(-1, tester~TestWholeNumberArg('-0.'nines))
+  self~assertSame(1, tester~TestWholeNumberArg('0.'nines))
+
 -- test uint64_t
 ::method 'testuint6401'
   tester = .METHODtester~new
