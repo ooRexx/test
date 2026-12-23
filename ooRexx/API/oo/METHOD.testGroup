@@ -476,6 +476,17 @@ return .ooTestResult~new(5)~~addException(err)
 
 -- tests for [bugs:#1369] API RexxRoutine uint64_t issue
 
+-- a library written in C: an OSELF argument and SET_REXX_VALUE did not compile,
+-- and SSIZE_MIN was 0 on Unix
+::method test_header_in_c
+  if .ooRexxUnit.isHosted then return    -- orxheader is not linked in there
+  c = .Object~subclass("C")
+  c~define("SELF", .Method~loadExternalMethod("SELF", "LIBRARY orxheader header_oself"))
+  o = c~new
+  self~assertSame(o, o~self)
+  self~assertSame(42, .Routine~loadExternalRoutine("SETVALUE", "LIBRARY orxheader header_set_value")~call(42))
+  self~assertSame(1, .Routine~loadExternalRoutine("SSIZEMIN", "LIBRARY orxheader header_ssize_min")~call)
+
 -- test 123456789, 1.23456789E+9, .. 1.23456789E+19, which should all pass
 ::method test_uint64_bug1369_pass
   tester = .METHODtester~new
