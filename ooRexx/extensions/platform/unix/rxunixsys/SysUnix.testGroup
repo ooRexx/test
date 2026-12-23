@@ -128,6 +128,20 @@ else
     self~assertEquals("", SysGetgrnam(SysGetgrgid(gid, 'N'), 'PW'))
     self~assertTrue(SysGetgrnam(SysGetgrgid(gid, 'N'), 'MEMBER')~isa(.array))
 
+-- the null string, as for a user that does not exist (bug #2301)
+::method test_group_not_there
+  -- find a group id and a name that do not exist
+  do gid = 999999999 by -1 while SysGetgrgid(gid, "name") \== ""
+  end
+  name = "nosuchgroup"
+  do while SysGetgrnam(name, "name") \== ""
+    name ||= "x"
+  end
+  do option over "name", "password", "group", "members"
+    self~assertSame("", SysGetgrgid(gid, option), option)
+    self~assertSame("", SysGetgrnam(name, option), option)
+  end
+
 
 -- SysStat tests
 
