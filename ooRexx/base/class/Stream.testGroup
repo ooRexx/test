@@ -2766,6 +2766,35 @@ notready:
   return content
 
 
+-- writing after reading wrote at the end of the data read ahead instead of
+-- at the write position, over other lines
+::method test_write_after_read
+  f = .TemporaryTestFile~new(, "test_write_after_read")
+  s = .Stream~new(f)
+  expected = .array~new
+  do i = 1 to 900                       -- more than the size of the buffer
+    expected~append(i~right(5, 0))
+  end
+  s~open("write replace")
+  s~arrayout(expected)
+  s~close
+
+  s~open("both")
+  self~assertSame(0, s~lineout("NEW 2", 2))
+  self~assertSame("00001", s~linein)
+  self~assertSame(0, s~lineout("NEW 3"))
+  self~assertSame(0, s~lineout("NEW 4"))
+  self~assertSame("NEW 2", s~linein)
+  s~close
+  expected[2] = "NEW 2"
+  expected[3] = "NEW 3"
+  expected[4] = "NEW 4"
+  s~open("read")
+  self~assertSame(expected~toString(, "|"), s~arrayin~toString(, "|"))
+  s~close
+  f~delete
+
+
 -- LINEOUT with no string, on a stream with RECLENGTH, completes a record
 -- that has been started, but writes nothing at the start of a record: it
 -- used to write a whole record of blanks there
