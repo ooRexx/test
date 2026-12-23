@@ -1982,6 +1982,30 @@ notready:
   ret = fsObj~close
   self~assertSame("READY:", ret)
 
+-- (Unix-only) a file that can be written but not read: APPEND wrote at the
+-- position where the end of the file was, over what others had appended
+-- since, and REPLACE did not empty the file
+::method test_open_write_only_append_replace
+  if .File~separator == "\" then return
+  output = .array~new
+  self~assertSame(0, issueCmd('id -u', output))
+  self~assertNotSame(0, output[1], 'This test case must not be run as root')
+  do test over ("append", "first line|one|other|two"), ("replace", "one|other")
+    fileName = createFile(.array~of("first line"), "delMe.stream.test_open_write_only")
+    'chmod a+w,a-r "'fileName'"'
+    fsObj = .stream~new(fileName)
+    self~streamTestingFile = fsObj
+    self~assertSame("READY:", fsObj~open("write" test[1]))
+    fsObj~lineout("one")
+    fsObj~flush
+    'echo other >>"'fileName'"'
+    if test[1] == "append" then fsObj~lineout("two")
+    self~assertSame("READY:", fsObj~close)
+    'chmod a+r "'fileName'"'
+    self~assertSame(test[2], .stream~new(fileName)~~open("read")~arrayin~toString(, "|"), test[1])
+    call deleteFile fileName
+  end
+
 ::method test_open_write_only_3274050_e
 
   if .File~separator \== "\" then do -- not Windows, natively or as a host
