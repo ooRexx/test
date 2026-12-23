@@ -456,6 +456,23 @@ else
   targetFile~delete
   call directory current
 
+-- (Unix-only) a copy that cannot be done must leave the target as it is: a
+-- directory, and a hard link to the source, emptied it
+::method test_filecopy_target_kept
+  if self~isWindows then return
+  source = .TemporaryTestFile~new(self, "test_sysfilecopy_source")~create("source")
+  target = .TemporaryTestFile~new(self, "test_sysfilecopy_target")~create("target")
+  link = SysTempFileName(source"_link????")
+  self~assertNotEquals(0, SysFileCopy(source~parent, target))
+  self~assertSame("target", .File~readLines(target)[1])
+  address system 'ln "'source'" "'link'"'
+  self~assertSame(0, rc)
+  copyRC = SysFileCopy(source, link)
+  call SysFileDelete link
+  self~assertNotEquals(0, copyRC)
+  self~assertSame("source", .File~readLines(source)[1])
+
+
 
 -- SysFileMove
 
