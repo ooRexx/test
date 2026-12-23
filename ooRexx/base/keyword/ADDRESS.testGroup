@@ -1614,6 +1614,37 @@ withB:
   self~assertSame(0, m.0, "output must not go to the caller's stem m.")
   return
 
+-- Unix-only: a command inherited the pipes of the commands that other
+-- activities were running, so that these did not see the end of their input
+-- until that command had ended too (bug #2281)
+::method test_with_input_not_inherited_by_other_command
+  if self~isWindows then return
+  -- more than a pipe holds, so that our end of the pipe is still open when the
+  -- second command starts, as "sleep 1" does not read its input
+  data = "x"~copies(1000000)
+  reader = .message~new(self, "runReader", "i", data)
+  sleeper = .message~new(self, "runSleeper")
+  start = .DateTime~new
+  reader~start
+  call SysSleep 0.5
+  sleeper~start
+  size = reader~result
+  elapsed = (.DateTime~new - start)~totalSeconds
+  sleeper~wait
+  self~assertSame(data~length + 1, size~strip)    -- with the line end
+  -- about 1 second, but 4.5 if the other command has inherited the input pipe
+  self~assertTrue(elapsed < 3, "the command ended only after" elapsed "seconds, with another command that inherited its input pipe")
+
+::method runReader unguarded
+  use strict arg data
+  input = .array~of(data)
+  output = .array~new
+  address system "sleep 1; wc -c" with input using (input) output using (output)
+  return output[1]
+
+::method runSleeper unguarded
+  address system "sleep 4"
+
 
 ::class ArrayInputStream public inherit InputStream
 ::method init
