@@ -2963,6 +2963,40 @@ notready:
   self~assertSame("READY:", opened)
   self~assertSame("0 0", data)
 
+-- every second LINEOUT failed with "Illegal seek", and data was lost.
+-- Unix only; nothing to test where no FIFO can be made
+::method test_write_fifo
+  if .File~separator \== "/" then return
+  fifo = "delMe.test_write_fifo"
+  copy = fifo".out"
+  do options over "write", "write nobuffer", "write append"
+    address system 'rm -f' fifo copy '; mkfifo' fifo
+    if rc \= 0 then return
+    address system '(cat' fifo '>' copy') >/dev/null 2>&1 &'
+    stream = .Stream~new(fifo)
+    opened = stream~open(options)
+    results = .array~new
+    do i = 1 to 4
+      results~append(stream~lineout("line" i) stream~state)
+    end
+    results~append(stream~charout("line 5") stream~state)
+    stream~flush
+    -- wait for the reader before closing: if it has not opened the FIFO by
+    -- then, the data is gone
+    expected = "line 1,line 2,line 3,line 4,line 5"
+    do 50 until got == expected
+      call SysSleep 0.1
+      in = .Stream~new(copy)
+      got = in~arrayin~toString(, ",")
+      in~close
+    end
+    stream~close
+    address system 'rm -f' fifo copy
+    self~assertSame("READY:", opened, options)
+    self~assertSame("0 READY,0 READY,0 READY,0 READY,0 READY", results~toString(, ","), options)
+    self~assertSame(expected, got, options)
+  end
+
 -- OPEN READ never opens a directory, and never creates anything
 ::method test_open_read_directory
   self~assertSame("ERROR:2", .Stream~new(directory())~open("read"))
