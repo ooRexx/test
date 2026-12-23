@@ -654,6 +654,28 @@ syn:
 syn:
   return condition("O")~code
 
+-- the third argument of raise("SYNTAX"): an object that is not an array, but
+-- whose ISA method answers .true, crashed the interpreter (bug #2282)
+::method test_raise_syntax_additional_isa_true
+  program = .TemporaryTestFile~new(self, "raise_isa.tmp.rex")~create(.array~of( -
+    "signal on syntax", -
+    "x = .CommandHandler~register('H2282', .h~new)", -
+    "address H2282 'go'", -
+    "say 'no error'", -
+    "exit", -
+    "syntax: say condition('o')~code condition('o')~additional~items", -
+    "::class h inherit CommandHandler", -
+    "::method command", -
+    "  use arg command, caller", -
+    "  return caller~raise('SYNTAX', '40.1', .d~new)", -
+    "::class d", -
+    "::method isA", -
+    "  return .true"))
+  address "" "rexx" program~quotedName with output stem out. error stem err.
+  self~assertSame(0, rc)
+  self~assertSame(1, out.0)
+  self~assertSame("40.1 1", out.1)
+
 
 -- the handlers ----------------------------------------------------------------
 
