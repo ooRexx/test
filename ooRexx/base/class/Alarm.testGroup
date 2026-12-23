@@ -48,6 +48,7 @@ return testResult
 -- End of entry point.
 
 ::requires 'ooTest.frm' -- load the ooRexxUnit classes
+::requires 'FileUtils.cls' -- for issueCmd
 
 ::class "Alarm.testGroup" subclass ooTestCase public
 
@@ -234,6 +235,27 @@ return testResult
   self~expectSyntax(88.914)
   t1 = .alarmWaiter~new
   alarm = .alarm~new(5, "Sometarget")
+
+-- CANCEL used the semaphore of the timer after the timer had ended, which
+-- crashed the interpreter.  In a child process, so that a crash cannot take
+-- the test suite with it.
+::method test_cancel_while_expiring
+  source = .array~of( -
+    "target = .target~new", -
+    "do i = 1 to 400", -
+    "  a = .alarm~new(i // 4 / 1000, target)", -
+    "  if i // 8 > 3 then call SysSleep i // 4 / 1000", -
+    "  a~cancel", -
+    "  a~cancel", -
+    "end", -
+    "say 'done'", -
+    "::class target inherit AlarmNotification", -
+    "::method triggered", -
+    "::method cancel")
+  program = .TemporaryTestFile~new(self, "Alarm_cancel.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame("done", output~toString(, " "), "rexx ended with rc" theRC)
 
 
 ::class AlarmWaiter inherit AlarmNotification
