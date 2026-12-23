@@ -339,6 +339,19 @@ syntax:
   program~delete
   self~assertSame("end", output~makeString("L", ","), "rexx ended with rc" theRC)
 
+-- an error in the OBJECTNAME method of a value: the default name is used, and
+-- the error that has it in its message can be trapped (bug #2283)
+::method test_ERRORTEXT_values_objectname_raises
+    signal on syntax
+    bad = .badName~new
+    self~assertSame('Object "a BADNAME" does not understand message "X".', ERRORTEXT('97.1', .array~of(bad, 'X')))
+    call ERRORTEXT '97.1', bad
+    self~fail("ERRORTEXT must raise an error")
+syntax:
+    c = condition("o")
+    self~assertSame(40.912, c~code)
+    self~assertSame('ERRORTEXT argument 2 must be a single-dimensional array; found "a BADNAME".', c~message)
+
 -- the condition object of a SYNTAX condition raised by a clause
 ::method syntaxCondition private
     use arg clause
@@ -362,6 +375,10 @@ syntax:
 ::class stringy
 ::method string
     return "a stringy"
+
+::class badName
+::method objectName
+    raise syntax 93.900 array("boom")
 
 ::class myArray subclass array
 
