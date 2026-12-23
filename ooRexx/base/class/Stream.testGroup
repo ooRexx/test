@@ -2838,6 +2838,29 @@ notready:
   return content
 
 
+-- the first line written to a new stream object for STDOUT or STDERR went to
+-- the start of the file, over what had been written before
+::method test_new_standard_stream_file
+  out = .TemporaryTestFile~new(self, "new_standard_stream.tmp.txt")
+  do name over "STDOUT", "STDERR"
+    say = .array~of(".output~say", ".error~say")[1 + (name == "STDERR")]
+    source = .array~of( -
+      say"('one')", -
+      say"('two')", -
+      "s = .Stream~new('"name"')", -
+      "s~lineout('three')", -
+      say"('four')", -
+      "s~charout('five')")
+    program = .TemporaryTestFile~new(self, "new_standard_stream.tmp.rex")~create(source)
+    redirect = .array~of(">", "2>")[1 + (name == "STDERR")]
+    address system "rexx" program~quotedName redirect out~quotedName
+    self~assertSame(0, rc, name)
+    s = .Stream~new(out)
+    self~assertSame("one two three four five", s~arrayin~toString(, " "), name)
+    s~close
+  end
+
+
 -- HANDLE:n streams lost their handle when they were opened: writing crashed
 -- the interpreter (SIGSEGV), and nothing reached the handle.  In a child
 -- process, so that a crash cannot take the test suite with it.
@@ -2906,6 +2929,29 @@ notready:
     self~assertSame("48.1", line~word(1), line)
   end
   self~assertSame("end", output~lastItem)
+
+
+-- after .stdout~open("write"), or the same for .stderr, all output was lost.
+-- More lines than fit in a buffer, because only full buffers were written
+::method test_reopened_standard_stream
+  expected = .array~of("one", "two")
+  do i = 1 to 1000
+    expected~append("line" i)
+  end
+  do name over "stdout", "stderr"
+    source = .array~of( -
+      "."name"~open('write')", -
+      "."name"~lineout('one')", -
+      .array~of("say 'two'", ".error~say('two')")[1 + (name == "stderr")], -
+      "do i = 1 to 1000", -
+      "  ."name"~lineout('line' i)", -
+      "end")
+    program = .TemporaryTestFile~new(self, "reopened_standard_stream.tmp.rex")~create(source)
+    output = .array~new
+    address system "rexx" program~quotedName with output using (output) error using (output)
+    self~assertSame(0, rc, name)
+    self~assertSame(expected~toString(, "|"), output~toString(, "|"), name)
+  end
 
 
 -- OPEN READ of something that exists and is not a regular file.  It was
