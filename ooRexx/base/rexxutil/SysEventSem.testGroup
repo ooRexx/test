@@ -89,3 +89,38 @@ else
   self~assertSame(2, output~items, "rexx ended with rc" theRC "after" output~items "lines")
   self~assertSame("6 6 6 6", output[1])
   self~assertSame("0 0 0", output[2], "the real handle still works")
+
+-- a reset while another activity had been posted, but was not running yet:
+-- later posts did not reach that activity, and it waited forever
+::method test_reset_while_waiting
+  source = .array~of( -
+    ".local~sem = SysCreateEventSem()", -
+    ".local~done = .false", -
+    ".poster~new~start('watchdog')", -
+    "do 40", -
+    "  call SysResetEventSem .sem", -
+    "  first = .poster~new~start('first')", -
+    "  second = .poster~new~start('second')", -
+    "  call SysWaitEventSem .sem", -
+    "  first~wait", -
+    "  second~wait", -
+    "end", -
+    "say 'done'", -
+    ".local~done = .true", -
+    "::class poster", -
+    "::method watchdog", -       -- the program ends itself if it hangs
+    "  do 200 until .done", -
+    "    call SysSleep 0.1", -
+    "  end", -
+    "  if \.done then address system 'kill -9' SysQueryProcess('PID')", -
+    "::method first", -
+    "  call SysSleep 0.01", -
+    "  call SysPostEventSem .sem", -
+    "  call SysResetEventSem .sem", -
+    "::method second", -
+    "  call SysSleep 0.03", -
+    "  call SysPostEventSem .sem")
+  program = .TemporaryTestFile~new(self, "SysEventSem_reset.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame("done", output~toString(, " "), "rexx ended with rc" theRC)
