@@ -613,6 +613,38 @@ return testResult
   theRC = issueCmd("rexx" program~quotedName, output)
   self~assertSame("98.900 mine.", output~makeString("line", "|"), "rexx ended with rc" theRC)
 
+
+-- as above, but the condition is a RAISE that a caller traps with SIGNAL ON:
+-- the error in CLOSE could not be trapped, and ended the process
+::method test_stream_replace_close_error_after_raise
+  source = .array~of( -
+    "m = .Method~new('RUN', .array~of(""call on user done name handler"", ""call lineout 'replaced.tmp.txt', 'x'"", -", -
+    "  ""interpret 'raise user done return'"", ""exit"", ""handler: raise propagate""))", -
+    "m~setSecurityManager(.mgr~new)", -
+    "c = .object~subclass('C')", -
+    "c~define('RUN', m)", -
+    "signal on any", -
+    "c~new~run", -
+    "say 'no condition'", -
+    "exit", -
+    "any:", -
+    "  say condition('C') condition('D')", -
+    "::class mgr", -
+    "::method unknown", -
+    "  use arg name, args", -
+    "  if name \= 'STREAM' then return 0", -
+    "  args[1]~stream = .sink~new", -
+    "  return 1", -
+    "::class sink", -
+    "::method lineout", -
+    "  return 0", -
+    "::method close", -
+    "  raise syntax 98.900 array('mine')")
+  program = self~tempFile("stream_replace_close_raise.tmp.rex")~create(source)
+  output = .array~new
+  theRC = issueCmd("rexx" program~quotedName, output)
+  self~assertSame("USER DONE", output~makeString("line", "|")~strip, "rexx ended with rc" theRC)
+
 -- @@disabled@@ Security manager only triggers on stream BIFs, not for .Stream methods
 ::method disabled_test_stream_class
   mgr = .Collector~new
