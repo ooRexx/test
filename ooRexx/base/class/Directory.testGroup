@@ -964,6 +964,24 @@ makeColl: procedure
   self~assertTrue(d~hasItem(5))
 
 
+-- a native method set with SETMETHOD that runs the methods of the directory
+-- again overflowed the stack
+::method test_setmethod_endless_recursion
+  do name over "SUPPLIER", "ALLITEMS"
+    self~assertSame(11.1, self~recursionCode(name), name)
+  end
+
+::method recursionCode private
+  use strict arg name
+  d = .directory~new
+  d~setMethod("AGAIN", .directory~method(name))
+  signal on syntax
+  d~again
+  return "no error"
+  syntax:
+  return condition("o")~code
+
+
 
 
 
