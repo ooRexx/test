@@ -879,6 +879,38 @@ return testResult
   return condition("o")~code
 
 
+-- a pattern with very many open parentheses, or alternatives, overflowed the
+-- stack
+::method test_deep_nesting
+  p = .RegularExpression~new
+  self~assertSame(0, p~parse("("~copies(1000) || "a" || ")"~copies(1000)))
+  self~assertTrue(p~match("a"))
+  self~assertFalse(p~match("b"))
+  self~assertSame(7, p~parse("("~copies(1001) || "a" || ")"~copies(1001)))
+  self~assertSame(7, p~parse("("~copies(100000) || "a" || ")"~copies(100000)))
+  -- only the depth counts, not the number of parentheses
+  self~assertSame(0, p~parse("(a)"~copies(2000)))
+  self~assertTrue(p~match("a"~copies(2000)))
+
+::method test_deep_nesting_init
+  self~expectSyntax(38.0)
+  .RegularExpression~new("("~copies(1001) || "a" || ")"~copies(1001))
+
+::method test_many_alternatives
+  p = .RegularExpression~new
+  self~assertSame(0, p~parse("ab|"~copies(1000000)"cd"))
+  self~assertTrue(p~match("ab"))
+  self~assertTrue(p~match("cd"))
+  self~assertFalse(p~match("ac"))
+  self~assertSame(0, p~parse("x(a|bc|(d|e)*|f+)y|z"))
+  do s over .array~of("xay", "xbcy", "xy", "xdedy", "xffy", "z")
+    self~assertTrue(p~match(s), s)
+  end
+  do s over .array~of("x", "xaby", "xfdy", "xz", "zz", "")
+    self~assertFalse(p~match(s), s)
+  end
+
+
 ::class RegularExpressionNoInit subclass RegularExpression
 ::method init                          -- on purpose, no init:super
 
