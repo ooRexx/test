@@ -58,6 +58,45 @@ return testResult
   return self~class~newFileTest
 ::attribute newFileTest get class
 
+
+-- a method of a built-in class crashed the interpreter, or returned garbage,
+-- when it was run on an object of another class
+::method test_builtin_method_on_other_class
+  tests = .array~of( -
+    (.Object, .Array, "SORTWITH", .array~of(.Comparator~new)), -
+    (.Object, .Array, "ITEMS",    .array~new), -
+    (.Object, .Stem,  "ITEMS",    .array~new), -
+    (.Object, .String, "LENGTH",  .array~new), -
+    (.Object, .Method, "SOURCE",  .array~new), -
+    (.Object, .Class, "ID",       .array~new), -
+    (.String, .Array, "ITEMS",    .array~new), -
+    (.Array,  .List,  "ITEMS",    .array~new), -
+    (.Table,  .Array, "ITEMS",    .array~new), -
+    (.Table,  .StringTable, "ENTRY", .array~of("A")), -
+    (.Table,  .Directory, "SETMETHOD", .array~of("A", "return 1")))
+  do test over tests
+    self~assertSame(98.901, self~runBorrowed(test[1], test[2]~method(test[3]), test[4]), test[1]~id test[2]~id test[3])
+  end
+
+-- the methods that work on the receiver can still be used
+::method test_builtin_method_on_related_class
+  self~assertSame(0, self~runBorrowed(.Array,  .Queue~method("ITEMS"), .array~new))
+  self~assertSame(0, self~runBorrowed(.Queue,  .Array~method("ITEMS"), .array~new))
+  self~assertSame(0, self~runBorrowed(.Directory, .Table~method("ITEMS"), .array~new))
+  self~assertSame(0, self~runBorrowed(.Relation, .Table~method("ITEMS"), .array~new))
+  self~assertSame("a BORROWER", self~runBorrowed(.Array, .Object~method("OBJECTNAME"), .array~new))
+
+::method runBorrowed private
+  use strict arg class, method, arguments
+  borrower = class~subclass("BORROWER")
+  borrower~define("BORROWED", method)
+  signal on syntax
+  if class == .String then receiver = borrower~new("abc")
+  else receiver = borrower~new
+  return receiver~sendWith("BORROWED", arguments)
+  syntax:
+  return condition("o")~code
+
 -- set up 'newFileTest'
 ::method activate class
   expose arg newFileTest
