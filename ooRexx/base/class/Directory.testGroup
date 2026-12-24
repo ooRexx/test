@@ -952,6 +952,18 @@ makeColl: procedure
   self~assertSame(3,a~items)
 
 
+-- searching for an item crashed the interpreter if a method set with
+-- SETMETHOD returns no value
+::method test_setmethod_without_result
+  d = .directory~new
+  d~setMethod("NOTHING", "return")
+  self~assertSame(.nil, d~index(5))
+  self~assertFalse(d~hasItem(5))
+  d~setMethod("FIVE", "return 5")
+  self~assertSame("FIVE", d~index(5))
+  self~assertTrue(d~hasItem(5))
+
+
 
 
 

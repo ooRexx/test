@@ -95,6 +95,14 @@ syntax:
   return condition("o")~code
 
 
+-- an AVAILABLE method that returns no value crashed the interpreter
+::method test_dowith_available_without_result
+  self~expectSyntax(91.999)
+  do with item value over .AvailableWithoutResult~new(.array~of("v"), .array~of("i"))
+    self~fail("the loop should not run:" value)
+  end
+
+
 ::class "SupplierWithoutInit" subclass Supplier
 ::method init
 
@@ -123,6 +131,11 @@ syntax:
 ::method next
   expose i
   i += 1
+
+
+::class AvailableWithoutResult subclass Supplier
+::method available
+  return
 
 
 ::options all syntax

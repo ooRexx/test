@@ -2262,6 +2262,16 @@ syntax:
   a = .Array~new; a[2, 3, 5, 7] = "value"; a[11, 13, 17, 19] = "other"; self~assertSame("value", a[2, 3, 5, 7])
 
 
+-- an == method that returns no value crashed the interpreter
+::method test_hasItem_equal_without_result
+  self~expectSyntax(91.999)
+  .array~of(1)~hasItem(.EqualWithoutResult~new)
+
+::method test_hasItem_string_equal_without_result
+  self~expectSyntax(91.999)
+  .array~of("a")~hasItem(.StringEqualWithoutResult~new("a"))
+
+
 /* Test whether both collections contain the same entries.
    returns .true, if the same, .false else
 */
@@ -2314,6 +2324,15 @@ syntax:
      if a1[i+start-1]<>a2[i] then return .false
   end
   return .true
+
+
+::class EqualWithoutResult
+::method "=="
+  return
+
+::class StringEqualWithoutResult subclass String
+::method "=="
+  return
 
 
 ::options novalue syntax
