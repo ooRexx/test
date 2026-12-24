@@ -51,6 +51,23 @@ return testResult
 
 ::class "Directory.testGroup" subclass ooTestCase public
 
+
+-- an assignment message without a value stored an object left over from an
+-- earlier clause
+::method test_assignment_message_without_value
+  do class over .Directory, .StringTable
+    c = class~new
+    c["A"] = "old"
+    x = "some value" 1
+    c~"A="()
+    self~assertFalse(c~hasIndex("A"), class~id)
+    c~"NEW="()
+    self~assertFalse(c~hasIndex("NEW"), class~id)
+    self~assertSame(0, c~items, class~id)
+    c~"A="("new")
+    self~assertSame("new", c["A"], class~id)
+  end
+
 ::method init
   expose collDir clz bUserDefinedIndex bSingleItem o1 o2
   forward class (super) continue    -- let superclass initialize
