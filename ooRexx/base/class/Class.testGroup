@@ -1258,6 +1258,25 @@ signal off novalue
 
   self~assertSame(0, .DefineTester~subclasses~items)
 
+
+-- the NEW method of the Object class, sent to a built-in class with a scope
+-- override, made an object that crashed the interpreter when it was used
+::method test_new_scope_override_builtin_class
+  do class over .Array, .Bag, .Directory, .List, .Queue, .Set, .Stem, .String, .Table
+    self~assertSame(93.967, self~newWithScope(class), class~id)
+  end
+  -- this is no problem for the classes written in Rexx
+  self~assertSame("created", self~newWithScope(.Object))
+  self~assertSame("created", self~newWithScope(.testDefine1))
+
+::method newWithScope private
+  use strict arg class
+  signal on syntax
+  .Message~new(class, .array~of("NEW", .Class))~send
+  return "created"
+  syntax:
+  return condition("o")~code
+
 -- some classes to test the effects of define
 ::Class DefineTesterBase
 ::method testOverride
