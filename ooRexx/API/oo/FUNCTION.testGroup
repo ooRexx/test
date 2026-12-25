@@ -1365,6 +1365,18 @@ trapped:
     self~assertSame("thrown", c~description)
   end
 
+-- the redirection ends too when a REDIRECTING handler ends with an error (bug
+-- #2331): the stem is also the input, so it was not touched
+::method test_AddCommandEnvironment_throw_redirecting_output
+  call TestAddCommandEnvironment "rc-throw-r", "throw-redirecting"
+  s.0 = 2; s.1 = "a"; s.2 = "b"
+  do
+    address "rc-throw-r" "USER BOOM" with input stem s. output stem s.
+    self~fail("not thrown")
+  catch user boom
+    self~assertSame(0, s.0)
+  end
+
 ::method test_AddCommandEnvironment_throw_error
   -- ... a thrown ERROR too: it is not the command's ERROR, which stops at
   -- the issuer; the code that catches it gets its RC
