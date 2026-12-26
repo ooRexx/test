@@ -744,7 +744,8 @@ boom:
 -- the RC(...) line is still traced, also for an integer of more than 9 digits
 ::method test_trace_rc_line
   self~assertSame(1, tracedRC(5))
-  self~assertSame(1, tracedRC(3221225477))
+  -- too big for a whole number on a 32-bit system, and then not traced
+  self~assertSame(3221225477 <= .rexxInfo~internalMaxNumber, tracedRC(3221225477))
   self~assertSame(1, tracedRC(" 7 "))
   self~assertSame(0, tracedRC(0))
   self~assertSame(0, tracedRC("abc"))
