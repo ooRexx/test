@@ -1002,7 +1002,8 @@ return testResult
 
 -- Unix-only: a HALT that is raised while the error of a message object is
 -- displayed crashed the interpreter (bug #2305).  The message object must still
--- learn about its error, or the last WAIT never returns
+-- learn about its error, or the last WAIT never returns.  SIGTERM, not SIGINT:
+-- the suite, started with "nohup ... &", has SIGINT ignored, and so has the program
 ::method test_halt_while_displaying_error
   if .File~separator \== "/" | .ooRexxUnit.isHosted then return
   source = .array~of( -
@@ -1012,7 +1013,7 @@ return testResult
     "watchdog = .w~new~start('watchdog')", -
     "call SysSleep 0.3", -
     "signal on halt", -
-    "address system 'kill -INT' SysQueryProcess('PID')", -
+    "address system 'kill -TERM' SysQueryProcess('PID')", -
     "call SysSleep 5", -
     "say 'no halt'", -
     "halt:", -
