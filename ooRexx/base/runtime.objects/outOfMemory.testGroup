@@ -50,10 +50,10 @@ else
 
 ::class outOfMemory.testGroup subclass ooTestCase public
 
--- Run a program with little storage, and compare what it says.
+-- Run a program with little storage (in KB), and compare what it says.
 ::method check private
-  use strict arg source, expected
-  limit = "ulimit -c 0; ulimit -v 300000;"
+  use strict arg source, expected, storage = 300000
+  limit = "ulimit -c 0; ulimit -v" storage";"
   -- there are builds that cannot start with this limit (sanitizers)
   output = .array~new
   if issueCmd("(" || limit "rexx -e ""say 'started'"")", output) \== 0 | output[1] \== "started" then return
@@ -73,9 +73,12 @@ else
 ::method test_file_names
   self~check(.resources~fileNames, .array~of("QUALIFY 5.0", "DIRECTORY 5.0", "SYSFILEEXISTS 5.0", "FILE 5.0", "ROUTINE 5.0"))
 
--- The buffer of a stream was lost when it could not be made larger.
+-- The buffer of a stream was lost when it could not be made larger.  The limit
+-- has to be under 256 MB (262144 KB), the size that the buffer cannot get: with
+-- more, it may get it, depending on what the rest of the process takes, and then
+-- the error is another (5.0, no storage for the line).
 ::method test_stream_buffer
-  self~check(.resources~streamBuffer, .array~of("trapped 48.1", "released"))
+  self~check(.resources~streamBuffer, .array~of("trapped 48.1", "released"), 250000)
 
 ::resource streams
 signal on syntax
