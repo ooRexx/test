@@ -112,6 +112,75 @@ return testResult
   self~assertSame("READY:", ret)
 
 
+
+-- a write that fails because the disk is full: the size limit of a process has
+-- the same effect, if its signal is ignored
+::method test_disk_full
+  if .ooRexxUnit.OSName = "WINDOWS" then return
+
+  program = "delMe.stream.diskfull.rex"
+  target = "delMe.stream.diskfull.out"
+  code = .array~of( -
+    "parse arg file count length", -
+    "call on notready", -
+    "failed = 0", -
+    "do i = 1 to count until failed", -
+    "  result = lineout(file, copies('x', length))", -
+    "end", -
+    "say (result = 0) failed", -
+    "failed = 0", -
+    "closed = stream(file, 'c', 'close')", -
+    "say closed~left(6) failed", -
+    "exit", -
+    "notready: failed = 1; return")
+  .file~new(program)~delete
+  .file~writeLines(program, code, "Replace")
+
+  rexx = .rexxinfo~executable~absolutePath
+  -- 8 blocks are 4096 or 8192 bytes.  Many short lines: a LINEOUT fails (it
+  -- did not return), and the close, which can't write the rest, too
+  -- Few lines, that all fit in the buffer: only the close can fail
+  expected = .array~of("0 1", "ERROR: 1", "1 0", "ERROR: 1")
+  actual = .array~new
+  do arguments over .array~of("5000 50", "1 3000")
+    .file~new(target)~delete
+    output = .array~new
+    limit = (arguments~word(1) = 1)~?(1, 8)
+    address sh "trap '' XFSZ; ulimit -f" limit"; '"rexx"'" program target arguments -
+      with output using (output) error using (.array~new)
+    actual~appendAll(output)
+  end
+  .file~new(program)~delete
+  .file~new(target)~delete
+  self~assertEquals(expected, actual)
+
+-- a stream can be used again after a close that failed
+::method test_disk_full_reopen
+  if .ooRexxUnit.OSName = "WINDOWS" then return
+
+  program = "delMe.stream.diskfull.rex"
+  target = "delMe.stream.diskfull.out"
+  code = .array~of( -
+    "parse arg file", -
+    "s = .stream~new(file)", -
+    "s~open('write replace')", -
+    "s~lineout(copies('x', 3000))", -
+    "say s~close~left(6)", -
+    "say s~open('read')", -
+    "say s~charin(1, 5)", -
+    "say s~close")
+  .file~new(program)~delete
+  .file~writeLines(program, code, "Replace")
+  .file~new(target)~delete
+
+  rexx = .rexxinfo~executable~absolutePath
+  output = .array~new
+  address sh "trap '' XFSZ; ulimit -f 1; '"rexx"'" program target -
+    with output using (output) error using (.array~new)
+  .file~new(program)~delete
+  .file~new(target)~delete
+  self~assertEquals(.array~of("ERROR:", "READY:", "xxxxx", "READY:"), output)
+
 ::method test_charin_large_pieces
   -- bug #2208: a CHARIN at least as large as the stream's buffer (4096)
   -- reads straight into its result; mixed with small reads, positioned
