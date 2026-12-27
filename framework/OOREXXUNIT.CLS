@@ -2114,7 +2114,8 @@ return 0
 -- a class for creating/deleting temporary test files
 ::class TemporaryTestFile subclass File public
 ::method init
-  expose package
+  expose package deleted
+  deleted = .false
   use strict arg host = .nil, name
 
   -- let's see where we create the temporary file
@@ -2149,7 +2150,10 @@ return 0
 
 -- create a file from an array of lines
 ::method create
+  expose deleted
   use strict arg lines = ""
+
+  deleted = .false
 
   s = .stream~new(self)
   -- allow to create zero-length files
@@ -2166,7 +2170,10 @@ return 0
 
 -- append an array of lines to a file
 ::method append
+  expose deleted
   use strict arg lines
+
+  deleted = .false
 
   s = .stream~new(self)
   s~open('WRITE APPEND')
@@ -2205,18 +2212,26 @@ return 0
 
 -- delete the file
 ::method delete
+  expose deleted
   use strict arg
+  deleted = .true
   self~setWritable
   forward class (super)
 
--- clean up the temporary file after termination.
+-- clean up the temporary file after termination, unless DELETE has done it:
+-- UNINIT may run much later, when a new object has already created another
+-- file with the same name
 ::method uninit
+  expose deleted
+  if deleted then return
   self~setWritable
   self~delete
 
 -- a class for creating/deleting temporary test directories.
 ::class TemporaryTestDirectory subclass File public
 ::method init
+  expose deleted
+  deleted = .false
   use strict arg host, name
 
   -- let's see where we create the temporary file
@@ -2247,12 +2262,16 @@ return 0
 
 -- create the directory
 ::method create
+  expose deleted
+  deleted = .false
   self~makeDir
   return self
 
 -- delete the directory
 ::method delete
+  expose deleted
   use strict arg
+  deleted = .true
 
 --self~deleteDir(self) -- a full tree delete is way too dangerous
   self~setWritable
@@ -2280,8 +2299,10 @@ return 0
     f~delete
   end
 
--- clean up the temporary directory after termination.
+-- clean up the temporary directory after termination, unless DELETE has done it
 ::method uninit
+  expose deleted
+  if deleted then return
   self~delete
 
 -- a dummy class for disabling output to .output, .error. or .traceOutput
