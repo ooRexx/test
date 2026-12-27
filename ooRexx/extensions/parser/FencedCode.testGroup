@@ -63,6 +63,7 @@
 /*                  ("Invalid &1 "&2""), 88.935 and 98.958 (bug #2203); a     */
 /*                  test for a number out of range                            */
 /* 20261220         A test that block ids start again with each document      */
+/* 20261227         The signs of the comments, alone in the text             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -658,6 +659,24 @@ Else
   flat   = result~makeString('L', "0A"x)
   self~assertTrue(flat~pos('<code class="rexx rx-dir">::</code>') > 0, -
     "Bare `::`{.rexx}: the directive-start glyph colours as rx-dir by lookup")
+
+-- A lone `--` is the sign, not an empty comment, and a lone `/*` or `*/` is
+-- not an error: they take the colour of an operator. With a text, they are a
+-- comment.
+::Method test_prose_bare_comment_signs
+  result = FencedCode("test.md", .resources~ProseBareCommentSigns)
+  flat   = result~makeString('L', "0A"x)
+  self~assertTrue(flat~pos('<code class="rexx rx-op">--</code>') > 0, -
+    "Bare `--`{.rexx}: the sign colours as rx-op by lookup")
+  self~assertTrue(flat~pos('<code class="rexx rx-op">/*</code>') > 0, -
+    "Bare `/*`{.rexx}: the sign colours as rx-op by lookup")
+  self~assertTrue(flat~pos('<code class="rexx rx-op">*/</code>') > 0, -
+    "Bare `*/`{.rexx}: the sign colours as rx-op by lookup")
+  self~assertTrue(flat~pos('<span class="rx-lncm">-- note</span>') > 0, -
+    "`-- note`{.rexx} is still a comment")
+  self~assertTrue(flat~pos('<span class="rx-cm">/* note */</span>') > 0, -
+    "`/* note */`{.rexx} is still a comment")
+  self~assertEquals(0, flat~pos('rx-fragment-error'), "no error")
 
 -- exposed on a stem / compound: auto-parse then relabel the base to the
 -- exposed class. Only the base -- tails stay as the auto-parse coloured them
@@ -2011,6 +2030,11 @@ The `::Class Bar`{.rexx} directive names a class.
 
 ::Resource ProseBareDirectiveStart
 The `::`{.rexx} marks the start of a directive.
+::END
+
+::Resource ProseBareCommentSigns
+Two dashes, `--`{.rexx}, start a line comment, such as `-- note`{.rexx}.
+Between `/*`{.rexx} and `*/`{.rexx}, a comment, such as `/* note */`{.rexx}.
 ::END
 
 ::Resource ProseExposedStem
