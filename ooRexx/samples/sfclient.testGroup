@@ -135,7 +135,7 @@ return testResult
 
 -- assuming the server is not running Connect failed will be the result
 
-  inArr=('Hello World')
+  inArr=('Hello World', 'x')
 
   prgPathName = locateSamplePrg("sfclient.rex")
 
