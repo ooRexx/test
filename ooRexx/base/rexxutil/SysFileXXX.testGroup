@@ -476,6 +476,21 @@ else
 
 -- SysFileMove
 
+-- on Unix, a copy has the permissions of the original, but never its
+-- set-user-id bit
+::method test_filecopy_permissions
+  if self~isWindows then return
+  source = .TemporaryTestFile~new(self, "test_sysfile_mode")~~create("test")~absolutePath
+  target = source".copy"
+  do mode over "4755 -rwxr-xr-x", "600 -rw-------", "444 -r--r--r--", "640 -rw-r-----"
+    parse var mode octal expected
+    address system 'chmod' octal '"'source'"'
+    self~assertSame(0, SysFileCopy(source, target), mode)
+    call SysFileTree target, "found.", "F"
+    call SysFileDelete target
+    self~assertSame(expected, found.1~word(4), mode)
+  end
+
 ::method test_filemove_no_arg
   self~expectSyntax(88.901) -- Missing argument; argument 1 is required
   call SysFileMove

@@ -597,6 +597,27 @@ else
   self~assertTrue(f~canRead)
   self~assertTrue(f~canWrite)
 
+-- on Unix, setWritable gives write permission to the owner only, also through
+-- a symbolic link
+::method test_file_setwritable_owner_only
+  if .RexxInfo~platform~caselessStartsWith("Windows") then return
+  f = .TemporaryTestFile~new(self, "file_owner_only")~~create("line")
+  name = f~absolutePath
+  link = name".link"
+  address system 'ln -sf "'name'" "'link'"'
+  address system 'chmod 600 "'name'"'
+  .File~new(link)~setWritable
+  call SysFileDelete link
+  self~assertSame("-rw-------", self~permissions(name))
+  address system 'chmod 444 "'name'"'
+  f~setWritable
+  self~assertSame("-rw-r--r--", self~permissions(name))
+
+::method permissions private
+  use strict arg name
+  call SysFileTree name, "found.", "F"
+  return found.1~word(4)
+
 -- test with an existing directory
 ::method test_file_readwrite_directory_exist
   f = .TemporaryTestDirectory~new(self, "directory_exist")

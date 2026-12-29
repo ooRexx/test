@@ -56,6 +56,12 @@ return testResult
 ::method test_mimepart_type_argument
    self~assertSame('text/html', .MimePart~new('text/html')~type)
 
+-- the content is kept as it is: smtp.cls doubles the periods when it sends it
+::method test_mimepart_period
+   part = .MimePart~new
+   part~addContent('.')
+   self~assertSame('.' || '0D0A'x, part~content)
+
 ::method test_mimemultipart_default_type
    self~assertSame('multipart/mixed', .MimeMultiPart~new~type)
 

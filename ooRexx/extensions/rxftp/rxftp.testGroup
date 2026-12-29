@@ -97,6 +97,21 @@ return testResult
   ftp~ftpSetType("Binary")
   return ftp
 
+-- the trace log has neither the password nor the account
+::method test_trace_log_hides_secrets
+  server = .rxftpTestServer~new("150 go on", "")
+  ftp = .rxftp~new
+  ftp~ftpTraceLog("delMe.rxftp", "R")
+  self~assertEquals(0, ftp~ftpSetUser(server~address, "user", "secret", "account9"))
+  ftp~ftpLogoff
+  log = .File~readChars("delMe.rxftp")
+  self~assertTrue(log~contains("USER user"))
+  self~assertTrue(log~contains("PASS XXXX"))
+  self~assertTrue(log~contains("ACCT XXXX"))
+  self~assertFalse(log~contains("secret"))
+  self~assertFalse(log~contains("account9"))
+  self~assertTrue(server~commands~hasItem("ACCT account9"))
+
 -- The address in the answer to PASV is not used: a hostile server could send
 -- us to any host. Here it names 127.0.0.2, and nobody listens there.
 ::method test_pasv_address_not_used
