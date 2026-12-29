@@ -487,7 +487,8 @@ else
     address system 'chmod' octal '"'source'"'
     self~assertSame(0, SysFileCopy(source, target), mode)
     call SysFileTree target, "found.", "F"
-    call SysFileDelete target
+    -- SysFileDelete does not delete a read-only file
+    address system 'rm -f "'target'"'
     self~assertSame(expected, found.1~word(4), mode)
   end
 
