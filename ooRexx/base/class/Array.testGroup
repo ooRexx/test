@@ -1806,6 +1806,63 @@ makeColl: procedure
 
 
 -- https://sourceforge.net/p/oorexx/bugs/1466/
+-- The comparisons may change the array that is being sorted: it ends with the
+-- items that it had when the sort began, sorted.  5 items use an insertion
+-- sort; 50, a merge sort.
+::method test_sort_array_changed_by_comparison
+  do size over 5, 50
+    do change over "remove", "empty", "delete", "append", "put"
+      do how over "sort", "stableSort", "sortWith", "stableSortWith"
+        do when over 1, 2, size
+          what = size change how when
+          array = .array~new
+          do i = 1 to size
+            array~append(.ArraySortItem~new((i * 7) // size))
+          end
+          expected = array~copy~sort
+          extra = change == "append"
+          changer = .ArraySortChanger~new(array, change, when)
+          if how~endsWith("With") then array~send(how, changer)
+          else do
+            do item over array
+              item~changer = changer
+            end
+            array~send(how)
+          end
+          self~assertTrue(changer~done, what)
+          self~assertSame(size + extra, array~items, what)
+          self~assertSame(size + extra, array~last, what)
+          do i = 1 to size
+            self~assertSame(expected[i]~value, array[i]~value, what i)
+          end
+        end
+      end
+    end
+  end
+
+-- an error in a comparison leaves the array as it was
+::method test_sort_error_in_comparison
+  do size over 5, 50
+    array = .array~new
+    do i = size to 1 by -1
+      array~append(.ArraySortItem~new(i))
+    end
+    before = array~copy
+    self~assertTrue(self~sortFails(array, .ArraySortChanger~new(array, "error", size)), size)
+    self~assertEquals(size, array~items)
+    do i = 1 to size
+      self~assertSame(before[i], array[i], size i)
+    end
+  end
+
+::method sortFails private
+  use strict arg array, comparator
+  signal on syntax
+  array~sortWith(comparator)
+  return .false
+syntax:
+  return .true
+
 ::method test_sortWith_bug1466
 
   call random , , 42
@@ -2336,3 +2393,43 @@ syntax:
 
 
 ::options novalue syntax
+
+-- an item to sort, which can have a changer
+::class ArraySortItem
+::attribute value
+::attribute changer
+::method init
+  expose value changer
+  use strict arg value
+  changer = .nil
+::method compareTo
+  expose value changer
+  use strict arg other
+  if changer \== .nil then changer~step
+  return (value - other~value)~sign
+
+-- a comparator that changes the array being sorted in the comparison number WHEN
+::class ArraySortChanger
+::attribute done get
+::method init
+  expose array change when count done
+  use strict arg array, change, when
+  count = 0
+  done = .false
+::method compare
+  use strict arg left, right
+  self~step
+  return (left~value - right~value)~sign
+::method step
+  expose array change when count done
+  count += 1
+  if count \= when then return
+  done = .true
+  select case change
+    when "remove" then array~remove(array~last)
+    when "empty" then array~empty
+    when "delete" then array~delete(1)
+    when "append" then array~append(.ArraySortItem~new(0))
+    when "put" then array[2] = "not an item"
+    when "error" then raise syntax 93.900 array ("no comparison")
+  end
