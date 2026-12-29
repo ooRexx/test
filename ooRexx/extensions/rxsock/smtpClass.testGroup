@@ -1,0 +1,194 @@
+#!/usr/bin/env rexx
+/*----------------------------------------------------------------------------*/
+/*                                                                            */
+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
+/*                                                                            */
+/* This program and the accompanying materials are made available under       */
+/* the terms of the Common Public License v1.0 which accompanies this         */
+/* distribution. A copy is also available at the following address:           */
+/* https://www.oorexx.org/license.html                                        */
+/*                                                                            */
+/* Redistribution and use in source and binary forms, with or                 */
+/* without modification, are permitted provided that the following            */
+/* conditions are met:                                                        */
+/*                                                                            */
+/* Redistributions of source code must retain the above copyright             */
+/* notice, this list of conditions and the following disclaimer.              */
+/* Redistributions in binary form must reproduce the above copyright          */
+/* notice, this list of conditions and the following disclaimer in            */
+/* the documentation and/or other materials provided with the distribution.   */
+/*                                                                            */
+/* Neither the name of Rexx Language Association nor the names                */
+/* of its contributors may be used to endorse or promote products             */
+/* derived from this software without specific prior written permission.      */
+/*                                                                            */
+/* THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS        */
+/* "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT          */
+/* LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS          */
+/* FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT   */
+/* OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,      */
+/* SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED   */
+/* TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,        */
+/* OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY     */
+/* OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING    */
+/* NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS         */
+/* SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.               */
+/*                                                                            */
+/*----------------------------------------------------------------------------*/
+
+parse source . . s
+group = .TestGroup~new(s)
+group~add(.SmtpClass.testGroup)
+if group~isAutomatedTest then return group
+suite = group~suite
+testResult = suite~execute
+testResult~print
+return testResult
+
+::requires 'ooTest.frm'
+::requires 'smtp.cls'
+
+::class "SmtpClass.testGroup" public subclass ooTestCase
+
+::constant crlf '0D0A'x
+
+::method message private
+  use strict arg content = "hello"
+  msg = .SmtpMsg~new
+  msg~from = "<from@example.com>"
+  msg~addRecipient("<to@example.com>")
+  msg~subject = "a subject"
+  msg~content = content
+  return msg
+
+-- send a message, and return the server
+::method send private
+  use strict arg msg
+  server = .smtpTestServer~new
+  smtp = .Smtp~new
+  self~assertEquals(0, smtp~connect(server~address))
+  self~assertEquals(0, smtp~send(msg))
+  smtp~logoff
+  return server
+
+::method test_send
+  server = self~send(self~message("one" || self~crlf || "two"))
+  self~assertEquals(1, server~mails~items)
+  self~assertSame("From: <from@example.com>|To: <to@example.com>|Subject: a subject|one|two", server~mails[1])
+
+-- no line of the content can end the message and begin another one
+::method test_period_line
+  second = "MAIL FROM:<x@example.com>", "RCPT TO:<y@example.com>", "DATA", "second"
+  do eol over self~crlf, '0A'x, '0D'x
+    content = "one" || eol || "." || eol || second~makeString("L", eol)
+    expected = "|one|.|"second~makeString("L", "|")
+    server = self~send(self~message(content))
+    self~assertEquals(1, server~mails~items, eol~c2x)
+    self~assertTrue(server~mails[1]~endsWith(expected), eol~c2x)
+
+    part = .MimePart~new
+    part~addContent(content)
+    server = self~send(self~message(part))
+    self~assertEquals(1, server~mails~items, "MimePart" eol~c2x)
+    self~assertTrue(server~mails[1]~contains(expected), "MimePart" eol~c2x)
+  end
+
+-- the server takes out the period that we add: the text arrives as it was
+::method test_leading_periods
+  do text over ".", "..", ".one", "..two", "", "a.b"
+    server = self~send(self~message(text || self~crlf || "x" || self~crlf || text))
+    self~assertEquals(1, server~mails~items, text)
+    self~assertTrue(server~mails[1]~endsWith("|"text"|x|"text), text)
+  end
+
+::method test_mimepart_period
+  part = .MimePart~new
+  part~addContent(".")
+  part~addContent("end")
+  server = self~send(self~message(part))
+  self~assertEquals(1, server~mails~items)
+  self~assertTrue(server~mails[1]~contains("|.|end|"))
+
+-- a line break in an address or in the subject is an error, and nothing is sent
+::method test_line_breaks
+  do eol over self~crlf, '0A'x, '0D'x
+    msg = self~message
+    msg~from = "<a@example.com>" || eol || "RCPT TO:<x@example.com>"
+    self~refused(msg)
+    msg = self~message
+    msg~addRecipient("<a@example.com>" || eol || "DATA")
+    self~refused(msg)
+    msg = self~message
+    msg~subject = "a" || eol || "Bcc: <x@example.com>"
+    self~refused(msg)
+  end
+
+::method refused private
+  use strict arg msg
+  server = .smtpTestServer~new
+  smtp = .Smtp~new
+  self~assertEquals(0, smtp~connect(server~address))
+  code = self~trySend(smtp, msg)
+  smtp~logoff
+  self~assertSame("88.940", code)
+  self~assertSame("EHLO", server~commands~makeString("L", " "))
+
+::method trySend private
+  use strict arg smtp, msg
+  signal on syntax
+  smtp~send(msg)
+  return "none"
+syntax:
+  return condition("o")~code
+
+-- A server for one connection, as RFC 5321 says: a line with a period ends the
+-- message, and the first period of any other line is taken out.
+::class smtpTestServer
+
+::attribute mails get     -- the lines of each mail, separated by "|"
+::attribute commands get  -- the verbs received, but QUIT
+
+::method init
+  expose door mails commands
+  mails = .array~new
+  commands = .array~new
+  door = .Socket~new
+  door~bind(.InetAddress~new("127.0.0.1", 0))
+  door~listen(1)
+  self~serve
+
+::method address unguarded
+  expose door
+  return "127.0.0.1:"door~getSockName~port
+
+-- guarded: MAILS and COMMANDS wait until the connection ends
+::method serve
+  expose door mails commands
+  guard off
+  reply
+  guard on
+  client = .StreamSocket~new(door~accept)
+  client~lineOut("220 ready")
+  do forever
+    line = client~lineIn
+    if client~state \== "READY" then leave
+    verb = line~word(1)~upper
+    if verb == "QUIT" then leave
+    commands~append(verb)
+    if verb \== "DATA" then do
+      client~lineOut("250 ok")
+      iterate
+    end
+    client~lineOut("354 go on")
+    lines = .array~new
+    do forever
+      line = client~lineIn
+      if client~state \== "READY" | line == "." then leave
+      if line~startsWith(".") then line = line~substr(2)
+      lines~append(line)
+    end
+    mails~append(lines~makeString("L", "|"))
+    client~lineOut("250 ok")
+  end
+  client~close
+  door~close
