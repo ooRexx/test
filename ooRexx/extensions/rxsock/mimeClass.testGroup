@@ -78,3 +78,57 @@ return testResult
 ::method test_mimemultipart_too_many_arguments
    self~expectSyntax(93.902)
    mime = .MimeMultiPart~new('multipart/alternative', 'x')
+
+-- a line break in the value of a header is an error: it would begin another one
+::method test_header_line_breaks
+  do class over .MimePart, .MimeMultiPart
+    do eol over '0D0A'x, '0A'x, '0D'x
+      do value over "a" || eol || "Bcc: x@example.com", "a" || eol, eol || "a", "a" || eol || eol || " b"
+        self~assertSame("88.940", self~tryNew(class, value), class~id "new" value~c2x)
+        do name over "type", "encoding", "id", "description", "disposition"
+          mime = class~new
+          before = mime~send(name)
+          self~assertSame("88.940", self~trySet(mime, name, value), class~id name value~c2x)
+          self~assertSame(before, mime~send(name))
+        end
+      end
+    end
+  end
+
+-- but a folded value is valid
+::method test_header_folded
+  do class over .MimePart, .MimeMultiPart
+    do blank over " ", '09'x
+      value = "a;" || '0D0A'x || blank || "b=c;" || '0D0A'x || blank || "d=e"
+      self~assertSame(value, class~new(value)~type)
+      do name over "type", "encoding", "id", "description", "disposition"
+        mime = class~new
+        self~assertSame("", self~trySet(mime, name, value), class~id name)
+        self~assertSame(value, mime~send(name))
+        self~assertTrue(mime~string~contains(": "value), class~id name)
+      end
+    end
+  end
+
+-- a value that can change later is copied
+::method test_header_mutable_buffer
+  part = .MimePart~new
+  buffer = .MutableBuffer~new("one")
+  part~description = buffer
+  buffer~append('0D0A'x, "Bcc: x@example.com")
+  self~assertTrue(part~string~contains("Content-Description: one" || '0D0A0D0A'x))
+
+-- set an attribute, and return the code of the error, if any
+::method trySet private
+  use strict arg mime, name, value
+  signal on syntax
+  mime~send(name"=", value)
+  return ""
+  syntax: return condition("O")~code
+
+::method tryNew private
+  use strict arg class, value
+  signal on syntax
+  class~new(value)
+  return ""
+  syntax: return condition("O")~code

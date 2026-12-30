@@ -112,6 +112,41 @@ return testResult
   self~assertFalse(log~contains("account9"))
   self~assertTrue(server~commands~hasItem("ACCT account9"))
 
+-- nor the passwords of SITE PSWD, which changes the password
+::method test_trace_log_hides_site_pswd
+  do cmd over "SITE PSWD old1 new1", "site  Pswd old1 new1", " SITE PSWD old1 new1"
+    server = .rxftpTestServer~new("150 go on", "")
+    ftp = self~logon(server)
+    ftp~ftpTraceLog("delMe.rxftp", "R")
+    ftp~ftpQuote(cmd)       -- the test server ends the session after SITE
+    ftp~ftpTraceLogOff
+    ftp~ftpLogoff
+    log = .File~readChars("delMe.rxftp")
+    self~assertTrue(log~contains("SITE PSWD XXXX"), cmd)
+    self~assertFalse(log~contains("old1"), cmd)
+    self~assertFalse(log~contains("new1"), cmd)
+    self~assertTrue(server~commands~hasItem(cmd), cmd)
+  end
+
+  server = .rxftpTestServer~new("150 go on", "")
+  ftp = self~logon(server)
+  ftp~ftpTraceLog("delMe.rxftp", "R")
+  ftp~ftpSite("PSWD old1 new1")
+  ftp~ftpTraceLogOff
+  ftp~ftpLogoff
+  log = .File~readChars("delMe.rxftp")
+  self~assertTrue(log~contains("SITE PSWD XXXX"))
+  self~assertFalse(log~contains("new1"))
+
+  -- other SITE commands are logged as they are
+  server = .rxftpTestServer~new("150 go on", "")
+  ftp = self~logon(server)
+  ftp~ftpTraceLog("delMe.rxftp", "R")
+  ftp~ftpSite("CHMOD 600 file")
+  ftp~ftpTraceLogOff
+  ftp~ftpLogoff
+  self~assertTrue(.File~readChars("delMe.rxftp")~contains("SITE CHMOD 600 file"))
+
 -- The address in the answer to PASV is not used: a hostile server could send
 -- us to any host. Here it names 127.0.0.2, and nobody listens there.
 ::method test_pasv_address_not_used

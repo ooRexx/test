@@ -67,8 +67,9 @@ return testResult
   server = .smtpTestServer~new
   smtp = .Smtp~new
   self~assertEquals(0, smtp~connect(server~address))
-  self~assertEquals(0, smtp~send(msg))
-  smtp~logoff
+  result = self~trySend(smtp, msg)
+  smtp~logoff                          -- first: the server waits for it
+  self~assertEquals(0, result)
   return server
 
 ::method test_send
@@ -123,6 +124,19 @@ return testResult
     self~refused(msg)
   end
 
+-- but a folded subject is valid, and sent as it is
+::method test_folded_subject
+  do blank over " ", '09'x
+    msg = self~message
+    msg~subject = "one" || self~crlf || blank"two" || self~crlf || blank"three"
+    server = self~send(msg)
+    self~assertEquals(1, server~mails~items)
+    self~assertTrue(server~mails[1]~contains("|Subject: one|"blank"two|"blank"three|hello"))
+    -- after a line with only a blank, too, a new line is a new header
+    msg~subject = "one" || self~crlf || blank || self~crlf || "Bcc: <x@example.com>"
+    self~refused(msg)
+  end
+
 ::method refused private
   use strict arg msg
   server = .smtpTestServer~new
@@ -133,11 +147,11 @@ return testResult
   self~assertSame("88.940", code)
   self~assertSame("EHLO", server~commands~makeString("L", " "))
 
+-- send a message, and return the result, or the code of the error
 ::method trySend private
   use strict arg smtp, msg
   signal on syntax
-  smtp~send(msg)
-  return "none"
+  return smtp~send(msg)
 syntax:
   return condition("o")~code
 
