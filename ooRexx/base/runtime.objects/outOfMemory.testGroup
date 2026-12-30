@@ -64,6 +64,15 @@ else
   self~assertEquals(expected~makeString('L', ' '), output~makeString('L', ' '), "rexx ended with rc" theRC)
   self~assertSame(0, theRC)
 
+-- bug #2324: the storage is filled, released, and filled again
+::method test_filled_several_times
+  self~check(.resources~small, .array~of("trapped 5.0", "trapped 5.0", "trapped 5.0", "trapped 5.0", "end"))
+
+-- The request that fails is a large one, when there is no room left for
+-- the small objects that are needed to report it.
+::method test_large_request_fails
+  self~check(.resources~large, .array~of("trapped 5.0", "trapped 5.0", "trapped 5.0", "trapped 5.0", "end"))
+
 -- The names of a stream are kept in C++ storage.  When there was none left, the
 -- interpreter was aborted.
 ::method test_streams
@@ -160,4 +169,50 @@ size: procedure
   end
   status~close
   return size
+::END
+
+::resource small
+do 4
+  call fill
+end
+say 'end'
+exit
+
+fill: procedure
+  signal on syntax
+  node = .nil
+  do forever
+    node = .array~of(node)
+  end
+syntax:
+  code = condition('o')~code
+  drop node
+  say 'trapped' code
+  return
+::END
+
+::resource large
+do 4
+  call fill
+end
+say 'end'
+exit
+
+fill: procedure
+  signal on syntax name full
+  node = .nil
+  do forever
+    node = .array~of(node)
+  end
+full:
+  signal on syntax name again
+  big = .nil
+  do n = 1
+    big = .array~of(big, copies('x', 200000) || n)
+  end
+again:
+  code = condition('o')~code
+  drop node big
+  say 'trapped' code
+  return
 ::END
