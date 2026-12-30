@@ -64,6 +64,9 @@
 /*                  test for a number out of range                            */
 /* 20261220         A test that block ids start again with each document      */
 /* 20261227         The signs of the comments, alone in the text             */
+/* 20261229         A mention that is not a program by itself has its colours:*/
+/*                  in a context, or as far as the parser goes, with a        */
+/*                  warning                                                   */
 /*                                                                            */
 /******************************************************************************/
 
@@ -593,18 +596,119 @@ Else
   self~assertTrue(flat~pos('<code class="rexx rx-const rx-int-proc">Helper</code>') > 0, -
     "Prose mention: rexx internal (shortcut) resolves to the subroutine class")
 
--- A {.rexx} fragment that does not parse "shouts": the red chip AND the
--- parser's own complaint appended (generic error text + specific message),
+-- A {.rexx} fragment that the scanner cannot read "shouts": the red chip AND
+-- the parser's own complaint appended (generic error text + specific message),
 -- so the author sees exactly what the parser choked on.
 ::Method test_prose_fragment_error_shows_message
-  result = FencedCode("test.md", .resources~ProseBadFragment)
-  flat   = result~makeString('L', "0A"x)
+  flat = self~mention( "say 'abc" )
   self~assertTrue(flat~pos('rx-fragment-error') > 0, -
     "Bad fragment: the offending code is shown in the red error chip")
   self~assertTrue(flat~pos('rx-fragment-error-msg') > 0, -
     "Bad fragment: the parser's complaint is appended in its own span")
-  self~assertTrue(flat~pos('after ::METHOD keyword') > 0, -
+  self~assertTrue(flat~pos('Unmatched single quote') > 0, -
     "Bad fragment: the specific, contextualised message is included")
+  self~assertEquals(0, self~warnings~items, "it is in the page: no warning")
+
+/******************************************************************************/
+/* A mention that is not a program by itself                                  */
+/******************************************************************************/
+
+-- One mention, in line 3 of a document; its warnings, in WARNINGS
+::Attribute warnings
+::Method mention Private
+  Use Strict Arg content
+  self~warnings = .Array~new
+  options.      = 0
+  options.default = ""
+  options.["MENTIONWARNINGS"] = self~warnings
+  source = .Array~of( "Title", "", "x `"content"`{.rexx} y" )
+  Return FencedCode( "test.md", source, "dark", options. )[3]
+
+-- Its tokens, without the blanks: "i/var =/asg 1/int"
+::Method tokensOf Private
+  Use Strict Arg content
+  Parse Value self~mention( content ) With '<code class="rexx">' html '</code>'
+  tokens = ""
+  Do While html \== ""
+    Parse Var html '<span class="rx-' class '">' text '</span>' html
+    If text \= "" Then tokens ||= " "text"/"class~word(1)
+  End
+  Return tokens~strip
+
+::Method test_mention_in_a_context
+  -- They are right, and only their context is missing: the colours are those
+  -- of a listing, and there is nothing to say
+  cases = .Array~of( -
+    ("10 = 10",              "10/int =/op 10/int"),                          -
+    ("do i = 1 to 3",        "do/kw i/var =/asg 1/int to/skw 3/int"),        -
+    ("loop i over a",        "loop/kw i/var over/skw a/var"),                -
+    ("if a = b",             "if/kw a/var =/op b/var"),                      -
+    ("if a = b then",        "if/kw a/var =/op b/var then/kw"),              -
+    ("if a then do",         "if/kw a/var then/kw do/kw"),                   -
+    ("when x = 1",           "when/kw x/var =/op 1/int"),                    -
+    ("when x = 1 then nop",  "when/kw x/var =/op 1/int then/kw nop/kw"),     -
+    ("otherwise nop",        "otherwise/kw nop/kw"),                         -
+    ("then nop",             "then/kw nop/kw"),                              -
+    ("else nop",             "else/kw nop/kw"),                              -
+    ("else if a then",       "else/kw if/kw a/var then/kw"),                 -
+    ("select case a",        "select/kw case/skw a/var"),                    -
+    ("end i",                "end/kw i/const"),                              -
+    ("catch syntax",         "catch/kw syntax/skw"),                         -
+    ("~append(a)",           "~/op append/const (/spe a/var )/spe"),         -
+    ("+= 1",                 "+/asg =/asg 1/int") )
+  Do case Over cases
+    self~assertEquals( case[2], self~tokensOf( case[1] ), case[1] )
+    self~assertEquals( 0, self~warnings~items, case[1] )
+  End
+
+::Method test_mention_the_context_is_not_shown
+  html = self~mention( "when x = 1" )
+  self~assertEquals( 0, html~caselessPos( "select" ), html )
+  self~assertEquals( 0, html~caselessPos( "nop" ), html )
+  self~assertEquals( 0, html~pos( "0a"x ), html )
+
+::Method test_mention_with_nothing_wrong_is_not_said
+  -- Variables that are exposed elsewhere, and signs alone
+  self~assertEquals( "guard/kw on/skw when/skw stop/var =/op .true/env", -
+    self~tokensOf( "guard on when stop=.true" ) )
+  self~assertEquals( 0, self~warnings~items )
+  self~assertEquals( "~/op ~/op ~/op", self~tokensOf( "~ ~~" ) )
+  self~assertEquals( 0, self~warnings~items )
+
+::Method test_mention_as_far_as_the_parser_goes
+  cases = .Array~of( -
+    ("do i = 1 to",  "do/kw i/var =/asg 1/int to/skw"),                      -
+    ("a +",          "a/var +/op"),                                          -
+    ("a <",          "a/var &lt;/op"),                                       -
+    ("f(a",          "f/var (/spe a/var"),                                   -
+    ("::method +",   "::/dir method/dkw +/op") )
+  Do case Over cases
+    self~assertEquals( case[2], self~tokensOf( case[1] ), case[1] )
+    self~assertEquals( 1, self~warnings~items, case[1] )
+    warning = self~warnings[1]
+    self~assertEquals( "test.md", warning~file )
+    self~assertEquals( 3, warning~line )
+    self~assertEquals( case[1], warning~mention )
+    self~assertNotEquals( "", warning~message )
+  End
+
+::Method test_mention_modifiers_still_shout
+  -- They assert something about the mention: if it does not hold, it is said
+  -- in the page
+  html = FencedCode( "test.md", .Array~of("`1 +`{.rexx expression}") )[1]
+  self~assertTrue( html~pos( "rx-fragment-error" ) > 0, html )
+
+-- Without the array, the warning goes to .Error
+::Method test_mention_warning_on_error
+  buffer   = .Array~new
+  previous = .Error~destination( .MentionErrors~new( buffer ) )
+  Do
+    html = FencedCode( "test.md", .Array~of("", "`a +`{.rexx}") )
+  Finally
+    .Error~destination( previous )
+  End
+  self~assertEquals( 1, buffer~items )
+  self~assertTrue( buffer[1]~startsWith("test.md:2: Warning: `a +`"), buffer[1] )
 
 -- INVERTED CASCADE: a bare {.rexx} classifies by lookup BEFORE it pays for a
 -- parse. A lone clause keyword (do/if/end/select/when/then/else/otherwise) does
@@ -874,25 +978,6 @@ Else
   self~assertEquals(2, count, -
     "Auto-parse matches fenced: mention and fenced block emit the identical span")
 
-::Method test_prose_autoparse_broken_shouts
-  -- Via A: a fragment that does not hold (an incomplete DO) raises Syntax and
-  -- is rendered as a red in-situ shout carrying the offending fragment -- no
-  -- line number, no reconstruction (the fragment IS its own context).
-  result = FencedCode("test.md", .resources~ProseAutoBroken)
-  flat   = result~makeString('L', "0A"x)
-  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
-    "Via A: a fragment that does not hold gets the rx-fragment-error class")
-  self~assertTrue(flat~pos('Do i = 1 To</code>') > 0, -
-    "Via A: the offending fragment itself is shown inside the shout")
-
-::Method test_prose_autoparse_broken_no_line_number
-  -- The shout must NOT carry a line number or source reconstruction the way a
-  -- fenced block's --continue trap does: the fragment is in the prose already.
-  result = FencedCode("test.md", .resources~ProseAutoBroken)
-  flat   = result~makeString('L', "0A"x)
-  self~assertTrue(flat~caselessPos('line') == 0 | flat~pos('Do i = 1 To</code>') > 0, -
-    "Via A: no line-number ceremony -- just the fragment in a red chip")
-
 ::Method test_prose_autoparse_style_attr
   -- `{.rexx style=light}` -- the style= attribute applies to an auto-parse
   -- mention just as to a by-element one, overriding the document default.
@@ -1124,13 +1209,13 @@ Else
   self~assertTrue(flat~pos('rx-fragment-error') == 0, -
     "Span extra-attr: {.rexx executor} parses cleanly, no error chip")
 
-::Method test_prose_span_no_attr_shouts
+::Method test_prose_span_no_attr
   -- The SAME fragment WITHOUT the executor attribute must NOT parse: named
-  -- arguments are Executor-only, so a bare {.rexx} auto-parse shouts.
-  result = FencedCode("test.md", .resources~ProseSpanNoAttr)
-  flat   = result~makeString('L', "0A"x)
-  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
-    "Span extra-attr: bare {.rexx} on Executor-only syntax shouts (no attr)")
+  -- arguments are Executor-only. It is said, and there is no argument name.
+  html = self~mention( 'put(index:1, item:"one")' )
+  self~assertEquals(1, self~warnings~items, -
+    "Span extra-attr: bare {.rexx} on Executor-only syntax is said (no attr)")
+  self~assertEquals(0, html~pos('rx-argument-name'), html)
 
 ::Method test_prose_span_extra_attr_unicode_byelement
   -- Extra attrs work on the BY-ELEMENT family too, not just auto-parse:
@@ -1147,14 +1232,17 @@ Else
   -- CRITICAL: per-mention options must be an independent COPY. Two mentions on
   -- one line, the FIRST enabling executor and the SECOND bare: the second must
   -- NOT inherit executor (it would if the stem were shared, not copied). So the
-  -- second, Executor-only, must shout. Guards against the ooRexx stem-sharing
+  -- second, Executor-only, must not parse. Guards against the ooRexx stem-sharing
   -- trap (`a. = b.` shares; needs ~copy).
-  result = FencedCode("test.md", .resources~ProseSpanAttrLeak)
+  options. = 0
+  options.default = ""
+  options.["MENTIONWARNINGS"] = .Array~new
+  result = FencedCode("test.md", .resources~ProseSpanAttrLeak, "dark", options.)
   flat   = result~makeString('L', "0A"x)
-  self~assertTrue(flat~pos('rx-fragment-error') > 0, -
-    "Span extra-attr: the attr does not leak to the next mention (second shouts)")
-  self~assertTrue(flat~pos('rx-argument-name') > 0, -
-    "Span extra-attr: the FIRST mention still parses with executor (leak test sanity)")
+  self~assertEquals(1, options.["MENTIONWARNINGS"]~items, -
+    "Span extra-attr: the attr does not leak to the next mention")
+  self~assertEquals(2, flat~countStr('rx-argument-name'), -
+    "Span extra-attr: only the FIRST mention parses with executor")
 
 ::Method test_prose_call_bare_shortcut_is_subroutine
   -- The bare shortcut (no -function/-subroutine) resolves to the subroutine
@@ -1824,6 +1912,19 @@ Else
 /* Test data                                                                  */
 /******************************************************************************/
 
+-- What is written to .Error, in an array
+::Class MentionErrors SubClass OutputStream
+::Method init
+  Expose buffer
+  Use Strict Arg buffer
+::Method say
+  Expose buffer
+  buffer~append( Arg(1) )
+::Method lineOut
+  Expose buffer
+  buffer~append( Arg(1) )
+  Return 0
+
 ::Resource Basic
 # Test
 
@@ -2008,10 +2109,6 @@ The `Length`{.rexx builtin function} built-in returns a count.
 We call `Helper`{.rexx internal} to do the work.
 ::END
 
-::Resource ProseBadFragment
-A malformed directive like `::Method +`{.rexx} cannot parse on its own.
-::END
-
 ::Resource ProseBareClauseKeywords
 A `Do`{.rexx} opens a loop, an `If`{.rexx} tests, and `End`{.rexx} closes.
 ::END
@@ -2140,10 +2237,6 @@ In prose: `::CLASS Foo SubClass Bar`{.rexx}.
 ```
 ::END
 
-::Resource ProseAutoBroken
-This does not hold: `Do i = 1 To`{.rexx} and so it shouts.
-::END
-
 ::Resource ProseAutoStyleAttr
 Styled to light: `Say "hi"`{.rexx style=light}.
 ::END
@@ -2226,10 +2319,6 @@ Say "Hello, world!"
 
 ::Resource ProseSpanExecutorAttr
 Named args need Executor: `put(index:1, item:"one")`{.rexx executor} inline.
-::END
-
-::Resource ProseSpanNoAttr
-Same fragment, no attribute: `put(index:1, item:"one")`{.rexx} should shout.
 ::END
 
 ::Resource ProseSpanUnicodeAttr
