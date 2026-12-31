@@ -100,6 +100,11 @@ else
 ::method test_free_blocks_of_larger_sizes
   self~check(.resources~largerBlocks, .array~of("larger blocks used", "the rest of them too"))
 
+-- When there is no more memory, a larger object can use the storage that small
+-- ones have released.
+::method test_large_objects_after_small_ones
+  self~check(.resources~largeAfterSmall, .array~of("all of them"))
+
 ::resource streamInit
 len = 200                -- the length of the strings, and the number of holes
 holes = 200
@@ -288,6 +293,27 @@ else say count 'short strings in' released 'free blocks'
 -- most of the blocks have room for something else after the string
 if count > released * 1.2 then say 'the rest of them too'
 else say 'only' count 'short strings in' released 'free blocks'
+exit
+
+fill: procedure
+  use arg array, length
+  signal on syntax
+  do i = 1 to array~size
+    array[i] = right(i, length)
+  end
+syntax:
+  return i - 1
+::END
+
+::resource largeAfterSmall
+small = .array~new(3000000)
+large = .array~new(1000)
+call fill small, 100
+small~empty
+count = fill(large, 20000)
+drop large
+if count = 1000 then say 'all of them'
+else say 'only' count 'of 1000'
 exit
 
 fill: procedure
