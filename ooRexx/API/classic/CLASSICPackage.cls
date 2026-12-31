@@ -124,5 +124,7 @@
 ::class TestFunctionRegistration public
 ::method TestRegisterFunctionExe PUBLIC EXTERNAL "LIBRARY orxclassic TestRegisterFunctionExe"
 ::method TestRegisterFunctionDll PUBLIC EXTERNAL "LIBRARY orxclassic TestRegisterFunctionDll"
+::method TestRegisterSubcomDll PUBLIC EXTERNAL "LIBRARY orxclassic TestRegisterSubcomDll"
+::method TestRegisterExitDll PUBLIC EXTERNAL "LIBRARY orxclassic TestRegisterExitDll"
 ::method TestDeregisterFunction PUBLIC EXTERNAL "LIBRARY orxclassic TestDeregisterFunction"
 ::method TestQueryFunction PUBLIC EXTERNAL "LIBRARY orxclassic TestQueryFunction"

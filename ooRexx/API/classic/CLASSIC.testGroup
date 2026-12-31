@@ -1032,6 +1032,28 @@ syntax:
   end
   self~assertEquals(30, t2~TestQueryFunction("NEWSTYLE2188"))
 
+-- bug #2347: with a NULL library name or a NULL procedure name, these three
+-- functions crashed (an omitted argument gives a NULL here)
+::method 'test_79_register_subcom_dll_null'
+  t = .TestFunctionRegistration~new
+  self~assertEquals(1001, t~TestRegisterSubcomDll("SUBCOM2347", , "proc"))   -- RXSUBCOM_BADENTRY
+  self~assertEquals(1001, t~TestRegisterSubcomDll("SUBCOM2347", "lib"))
+  self~assertEquals(1001, t~TestRegisterSubcomDll("SUBCOM2347"))
+
+::method 'test_80_register_exit_dll_null'
+  t = .TestFunctionRegistration~new
+  self~assertEquals(1001, t~TestRegisterExitDll("EXIT2347", , "proc"))       -- RXEXIT_BADENTRY
+  self~assertEquals(1001, t~TestRegisterExitDll("EXIT2347", "lib"))
+  self~assertEquals(1001, t~TestRegisterExitDll("EXIT2347"))
+
+::method 'test_81_register_function_dll_null'
+  t = .TestFunctionRegistration~new
+  self~assertEquals(40, t~TestRegisterFunctionDll("FUNCTION2347", , "proc")) -- RXFUNC_MODNOTFND
+  self~assertEquals(50, t~TestRegisterFunctionDll("FUNCTION2347", "lib"))    -- RXFUNC_ENTNOTFND
+  self~assertEquals(40, t~TestRegisterFunctionDll("FUNCTION2347"))
+  -- and nothing has been registered
+  self~assertEquals(30, t~TestQueryFunction("FUNCTION2347"))                 -- RXFUNC_NOTREG
+
 
 ::method locateTestFile
   use arg file
