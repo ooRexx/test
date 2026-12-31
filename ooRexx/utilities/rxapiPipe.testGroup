@@ -53,7 +53,9 @@ else
   -- so any user of the machine could connect to it.  Its access control must
   -- have one entry, which allows the current user, whether elevated or not
   -- (bug #1641), and nobody else.
-  -- PowerShell writes the entries, one a line, and then the current user
+  -- bug #2370: the pipe must belong to that user too, also when rxapi is
+  -- elevated, because the clients check it.
+  -- PowerShell writes the owner, the entries, one a line, and the current user
   call rxqueue "exists", "SESSION"           -- rxapi is up and running
   info = .RexxInfo
   pipe = "ooRexx" info~majorVersion"."info~release"."info~modification || -
@@ -63,7 +65,9 @@ else
     "$p = New-Object IO.Pipes.NamedPipeClientStream('.', '"pipe~changeStr("'", "''")"', 'InOut');" -
     "$p.Connect(5000);" -
     "$s = $p.GetAccessControl().GetSecurityDescriptorBinaryForm();" -
-    "$d = (New-Object Security.AccessControl.RawSecurityDescriptor($s, 0)).DiscretionaryAcl;" -
+    "$r = New-Object Security.AccessControl.RawSecurityDescriptor($s, 0);" -
+    "$r.Owner.Value;" -
+    "$d = $r.DiscretionaryAcl;" -
     "if ($d -eq $null) { 'no access control' }" -
     "else { foreach ($a in $d) { [string]$a.AceType + ' ' + $a.SecurityIdentifier.Value } };" -
     "[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;" -
@@ -72,5 +76,6 @@ else
   -- Windows PowerShell, always there; PowerShell 7 has no GetAccessControl method
   address path 'powershell -NoProfile -NonInteractive -Command "'script'"' -
     with input using (.array~new) output using (output) error using (output)
-  self~assertSame(2, output~items, "unexpected output:" output~toString(, " | "))
-  self~assertSame("AccessAllowed" output[2], output[1])
+  self~assertSame(3, output~items, "unexpected output:" output~toString(, " | "))
+  self~assertSame(output[3], output[1], "the owner of the pipe")
+  self~assertSame("AccessAllowed" output[3], output[2])
