@@ -862,8 +862,9 @@ return testResult
   self~assertFalse(SysFileExists(dirName), "directory" dirName "should not exist")
 
   now = .DateTime~new
-  -- wait a bit if SysMkDir might run in the next second
-  do while now~microseconds > 950000
+  -- wait a bit if SysMkDir might run in the next second, or if the second has
+  -- just started: the clock that dates the files may be some ms behind
+  do while now~microseconds > 950000 | now~microseconds < 50000
     call SysSleep 0.05
     now = .DateTime~new
   end

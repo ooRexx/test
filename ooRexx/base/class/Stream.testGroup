@@ -117,6 +117,8 @@ return testResult
 -- the same effect, if its signal is ignored
 ::method test_disk_full
   if .ooRexxUnit.OSName = "WINDOWS" then return
+  rexx = .rexxinfo~executable
+  if rexx == .nil then return -- we don't know which rexx to run
 
   program = "delMe.stream.diskfull.rex"
   target = "delMe.stream.diskfull.out"
@@ -136,7 +138,6 @@ return testResult
   .file~new(program)~delete
   .file~writeLines(program, code, "Replace")
 
-  rexx = .rexxinfo~executable~absolutePath
   -- 8 blocks are 4096 or 8192 bytes.  Many short lines: a LINEOUT fails (it
   -- did not return), and the close, which can't write the rest, too
   -- Few lines, that all fit in the buffer: only the close can fail
@@ -146,7 +147,7 @@ return testResult
     .file~new(target)~delete
     output = .array~new
     limit = (arguments~word(1) = 1)~?(1, 8)
-    address sh "trap '' XFSZ; ulimit -f" limit"; '"rexx"'" program target arguments -
+    address sh "trap '' XFSZ; ulimit -f" limit"; '"rexx~absolutePath"'" program target arguments -
       with output using (output) error using (.array~new)
     actual~appendAll(output)
   end
@@ -158,6 +159,8 @@ return testResult
 -- are written before: NetBSD writes nothing at all of what goes over the limit
 ::method test_disk_full_reopen
   if .ooRexxUnit.OSName = "WINDOWS" then return
+  rexx = .rexxinfo~executable
+  if rexx == .nil then return -- we don't know which rexx to run
 
   program = "delMe.stream.diskfull.rex"
   target = "delMe.stream.diskfull.out"
@@ -176,9 +179,8 @@ return testResult
   .file~writeLines(program, code, "Replace")
   .file~new(target)~delete
 
-  rexx = .rexxinfo~executable~absolutePath
   output = .array~new
-  address sh "trap '' XFSZ; ulimit -f 1; '"rexx"'" program target -
+  address sh "trap '' XFSZ; ulimit -f 1; '"rexx~absolutePath"'" program target -
     with output using (output) error using (.array~new)
   .file~new(program)~delete
   .file~new(target)~delete
@@ -1241,9 +1243,10 @@ return testResult
   self~assertSame("UNKNOWN", f~state)
 
 
--- Test state equals ERROR.  On Linux / Unix this test case will fail if run
--- by root.  So, we check for root and if so fail the test case.
+-- Test state equals ERROR.  On Linux / Unix root can write to a read-only
+-- file, so there is nothing to test if run by root.
 ::method test_state_error
+  if isRoot() then return
 
   fileName = "delMe.testingFilec"
   discard = stream(fileName, 'C', "open shared")
@@ -1256,12 +1259,6 @@ return testResult
   self~streamTestingFile = f
 
   if .File~separator \== "\" then do -- not Windows, natively or as a host
-    cmd = 'id -u > /dev/null 2>&1'
-    output = .array~new
-    ret = issueCmd(cmd, output)
-    self~assertSame(0, ret, 'Check for root must succeed')
-    userID = output[1]
-    self~assertNotSame(0, userID, 'This test case must not be run as root')
     'chmod -w' fileName
   end
 
@@ -2059,9 +2056,7 @@ notready:
 -- since, and REPLACE did not empty the file
 ::method test_open_write_only_append_replace
   if .File~separator == "\" then return
-  output = .array~new
-  self~assertSame(0, issueCmd('id -u', output))
-  self~assertNotSame(0, output[1], 'This test case must not be run as root')
+  if isRoot() then return -- root can read it
   do test over ("append", "first line|one|other|two"), ("replace", "one|other")
     fileName = createFile(.array~of("first line"), "delMe.stream.test_open_write_only")
     'chmod a+w,a-r "'fileName'"'
@@ -3478,6 +3473,12 @@ notready:
     end
   end
   call sysFileDelete file
+
+-- (Unix) are we root, who can read and write whatever the permissions are?
+::routine isRoot
+  if .File~separator == "\" then return .false -- Windows, natively or as a host
+  output = .array~new
+  return issueCmd('id -u', output) = 0 & output[1] == "0"
 
 ::routine arrayinWrite
   use strict arg file, lines
