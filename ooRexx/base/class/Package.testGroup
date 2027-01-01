@@ -863,6 +863,32 @@ return
   beside~delete
   directory~delete
 
+-- bug #2374: where the file system ignores case (macOS), a package asked for
+-- with its name written in two ways was loaded twice, with two copies of its
+-- classes.  On Windows it still is if the difference is in a directory, #1683.
+::method test_requires_two_spellings
+  directory = .TemporaryTestDirectory~new(self, "Test_2374.dir")~create
+  if \directory~isCaseSensitive then do
+    library = .TemporaryTestFile~new(directory, "Lib2374.cls")
+    library~create("::class shared2374 public")
+    s = .File~separator
+    names = .array~of(library~fullName, directory~fullName || s"LIB2374.cls")
+    if .File~separator == "/" then
+      names~append(directory~parent || s"TEST_2374.DIR"s"lib2374.CLS")
+    packages = .array~new
+    do name over names
+      requirer = .Package~new("two_spellings_2374", .array~of('::requires "'name'"'))
+      packages~append(requirer~importedPackages[1])
+    end
+    do i = 1 to names~items
+      self~assertSame(library~fullName, packages[i]~name, names[i])
+      self~assertTrue(packages[1] == packages[i], names[i] "is another package")
+      self~assertTrue(packages[1]~findClass("SHARED2374") == packages[i]~findClass("SHARED2374"), names[i] "has another class")
+    end
+    library~delete
+  end
+  directory~delete
+
 ::method test_package_local_one_arg
   self~expectSyntax(93.902) -- Too many arguments in invocation of method
   .context~package~local(1)
