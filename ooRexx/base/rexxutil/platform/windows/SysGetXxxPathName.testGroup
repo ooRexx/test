@@ -114,13 +114,18 @@ return testResult
   path = longFile~absolutePath
   long = SysGetLongPathName(path)
   short = SysGetShortPathName(path)
+  longAgain = SysGetLongPathName(SysGetShortPathName(long))
+
+  -- remove the temporary file before any assertion can fail: other tests go
+  -- through the files of this directory
+  longFile~delete
+
   self~assertEquals(path, long)
   self~assertEquals(259, long~length)
-  self~assertEquals(SysGetShortPathName(directory())~length + 1 + 8, short~length)
-  self~assertEquals(long, SysGetLongPathName(SysGetShortPathName(long)))
-
-  -- remove temporary file
-  longFile~delete
+  -- a volume without short names gives the long one
+  if short \== path then
+    self~assertEquals(SysGetShortPathName(directory())~length + 1 + 8, short~length)
+  self~assertEquals(long, longAgain)
 
 
 ::options novalue error

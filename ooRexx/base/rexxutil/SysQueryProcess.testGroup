@@ -160,13 +160,15 @@ else
   used = self~processorTime - before
   self~assertTrue(used < 1.5, "PTIME grew by" used "in two idle seconds")
 
--- native ooRexx for Windows does not have PMEM
+-- native ooRexx for Windows does not have PMEM.  Solaris and OpenIndiana do
+-- not keep this number: their getrusage() always answers 0
 ::method test_pmem
   if self~isWindows, \.ooRexxUnit.isHosted then return
   answer = self~query("PMEM")
   if answer == .nil then return
   parse var answer name size
   self~assertSame("Max_Memory_RSS:", name)
+  if .ooRexxUnit.OSName == "SUNOS", size = 0 then return
   self~assertTrue(size > 1000, "PMEM is" answer)
 
 ::method test_pprio
@@ -195,6 +197,8 @@ else
     "if rc = 0, out.0 > 0 then say out.1~strip", -
     "else say 'no ps'"))
   if output == "no ps" then return
+  -- the ps of Solaris counts from 20
+  if .ooRexxUnit.OSName == "SUNOS", output == "39" then return
   self~assertSame("19", output)
 
 ::method test_set_priority_windows

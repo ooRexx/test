@@ -108,17 +108,20 @@ else
     .stream~new(dir"/"name)~~open("write replace")~~arrayOut(.resources[name~upper])~~close
   end
   output = .array~new
-  -- the helper starts when the socket of that rxapi is there
+  -- the helper starts when the socket of that rxapi is there (the sleep of
+  -- Solaris does not take fractions)
   address system 'export XDG_RUNTIME_DIR="'dir'";' -
     '(exec' self~q(rxapi) '>/dev/null 2>&1) & echo $! >' self~q(dir"/rxapi.pid")';' -
-    'n=0; while [ $n -lt 50 ] && ! ls "'dir'"/.ooRexx-*.service >/dev/null 2>&1; do sleep 0.1; n=$((n+1)); done;' -
+    'n=0; while [ $n -lt 50 ] && ! ls "'dir'"/.ooRexx-*.service >/dev/null 2>&1; do sleep 0.1 2>/dev/null || sleep 1; n=$((n+1)); done;' -
     self~q(rexx) self~q(dir"/helper.rex") self~q(dir) -
     with output using (output) error using (output)
   -- the helper has ended its rxapi; remove the socket, lock file and helper
   address system "rm -rf" self~q(dir)
-  self~assertSame(1, output~items, "unexpected output from the helper:" output~toString(, " | "))
-  parse value output[1] with external requires
-  self~assertTrue(external~dataType("W") & requires~dataType("W"), "unexpected output from the helper:" output[1])
+  self~assertTrue(output~items > 0, "no output from the helper")
+  -- the last line is the helper's: some shells say before it that a job was
+  -- stopped (OpenIndiana)
+  parse value output~lastItem with external requires
+  self~assertTrue(external~dataType("W") & requires~dataType("W"), "unexpected output from the helper:" output~toString(, " | "))
   self~assertTrue(external > 50, "an external call stopped the other threads while rxapi did not answer:" external"%")
   self~assertTrue(requires > 50, "a ::REQUIRES stopped the other threads while rxapi did not answer:" requires"%")
 

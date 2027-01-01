@@ -66,7 +66,9 @@ else
   if self~isWindows then return
   self~assertSame("No such file or directory", SysGetErrorText(SysRmDir("does-not-exist")))
 
--- "net helpmsg" shows the texts too, in the language of the system
+-- "net helpmsg" shows the texts too, in the language of the system.  It writes
+-- in the code page of the console, and SysGetErrorText answers in the one of
+-- Windows: only the ASCII characters can be compared
 ::method test_windows
   if \self~isWindows then return
   do code over 2, 3, 5, 32, 87, 123, 145, 183, 267
@@ -76,7 +78,7 @@ else
     do i = 1 to out.0
       text = text out.i
     end
-    self~assertSame(text~space, SysGetErrorText(code)~space, "error" code)
+    self~assertSame(ascii(text)~space, ascii(SysGetErrorText(code))~space, "error" code)
   end
 
 ::method test_windows_returned_code
@@ -101,6 +103,11 @@ else
 ::method test_windows_no_text
   if \self~isWindows then return
   self~assertSame("", SysGetErrorText(2147483647))
+
+-- a text without its characters that are not ASCII
+::routine ascii
+  use strict arg text
+  return text~translate("", xrange("80"x, "FF"x), "00"x)~changeStr("00"x, "")
 
 
 ::options novalue syntax
