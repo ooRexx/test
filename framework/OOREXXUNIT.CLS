@@ -1220,9 +1220,11 @@ return str
 
   self~expectSyntax(error)
   -- this will create a routine and then we invoke it, returning the
-  -- code result.
+  -- code result, if there is one.  (RETURN R[] would raise a syntax error of
+  -- its own if the code neither raises the error nor returns a value.)
   r = .routine~new("test", code, parentPackage)
-  return r[]
+  r~call
+  if var("RESULT") then return result
 
 -- run some dynamically created source code that will return a result.
 ::method runDynamicSource
