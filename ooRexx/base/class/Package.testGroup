@@ -865,16 +865,15 @@ return
 
 -- bug #2374: where the file system ignores case (macOS), a package asked for
 -- with its name written in two ways was loaded twice, with two copies of its
--- classes.  On Windows it still is if the difference is in a directory, #1683.
+-- classes.  On Windows too, if the difference was in a directory, bug #1683.
 ::method test_requires_two_spellings
   directory = .TemporaryTestDirectory~new(self, "Test_2374.dir")~create
   if \directory~isCaseSensitive then do
     library = .TemporaryTestFile~new(directory, "Lib2374.cls")
     library~create("::class shared2374 public")
     s = .File~separator
-    names = .array~of(library~fullName, directory~fullName || s"LIB2374.cls")
-    if .File~separator == "/" then
-      names~append(directory~parent || s"TEST_2374.DIR"s"lib2374.CLS")
+    names = .array~of(library~fullName, directory~fullName || s"LIB2374.cls", -
+      directory~parent || s"TEST_2374.DIR"s"lib2374.CLS")
     packages = .array~new
     do name over names
       requirer = .Package~new("two_spellings_2374", .array~of('::requires "'name'"'))
