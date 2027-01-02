@@ -72,6 +72,8 @@
 /* 20261124         Duplicate class or routine when the first one is public,  */
 /*                  and ::ANNOTATE of a public class or routine               */
 /* 20261125         The cut of the tree API: the new names and types          */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -916,7 +918,7 @@ Else
   Do
     .Rexx.Parser~new( "", source )~package
     Return ""
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     Return co~additional~code
   Catch co = Syntax
     Return co~code

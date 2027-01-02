@@ -62,6 +62,8 @@
 /*                  they are gone                                             */
 /* 20261124         Prefixed.Template~begin: the prefix, not its own name     */
 /* 20261125         The cut of the tree API: the new names and types          */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -236,7 +238,7 @@ Else
   Do
     .Rexx.Parser~new("clause-test", source)~package
     Return "<no error>"
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     If co~additional~clause == "" Then Return "<no clause>"
     Return co~additional~clause
   Catch co = Syntax
@@ -312,7 +314,7 @@ Else
     .Rexx.Parser~new("p", "this~length:*")~package
     self~assertTrue(.False, "expected 20.917")
     Return
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     error = co~additional
     self~assertTrue(error~code == "20.917", "code is" error~code)
     self~assertTrue(error~line == 1, "line is ["error~line"]")
@@ -375,7 +377,7 @@ Else
     Do
       .Rexx.Parser~new("p", source, options)~package
       self~assertTrue(.False, source "- expected 35.1")
-    Catch co = User Rexx.Parser.Error
+    Catch co = User ParserError
       self~assertEquals("35.1", co~additional~code, source)
     End
   End

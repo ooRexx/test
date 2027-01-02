@@ -79,6 +79,8 @@
 /* 20261121         Rexx.Parser~new with a file that does not exist, or that  */
 /*                  is a directory: SYNTAX 3.1, as Routine~newFile. With      */
 /*                  .Nil as source and options: the same as omitted           */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -186,7 +188,7 @@ Else
    .Rexx.Parser~new(tmp~fullName)~package
     self~assertTrue(.False, "Parser should have raised SYNTAX 13 (no sentinel)")
     Return
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     -- The parser's error: its code is in the Rexx.Parser.Error
     actualCode = co~additional~code
     Parse Var actualCode major"."minor

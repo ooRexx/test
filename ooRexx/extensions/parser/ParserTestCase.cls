@@ -60,6 +60,8 @@
 /*                  #31), with a Rexx.Parser.Error as ADDITIONAL              */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -105,7 +107,7 @@
     -- Parser did NOT trap — fail
     self~assertTrue(.False, label "— Expected SYNTAX" code "from parser")
     Return
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     Nop
   Catch co = Syntax
     self~assertTrue(.False, -
@@ -180,7 +182,7 @@
   -- Step 2: Check the Rexx Parser
   Do
     .Rexx.Parser~new("", source, options)~package
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     self~ParserFailed(co, label)
     Return
   Catch co = Syntax
@@ -212,7 +214,7 @@
 
   Do
     .Rexx.Parser~new("", source, options)~package
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     self~ParserFailed(co, label)
     Return
   Catch co = Syntax
@@ -224,13 +226,13 @@
 
 /******************************************************************************/
 /* ParserFailed: report a condition raised by the parser in parserOK or       */
-/* parserOnly: a parse error (USER REXX.PARSER.ERROR) with its own code and   */
+/* parserOnly: a parse error (USER ParserError) with its own code and         */
 /* message, or an unexpected error (SYNTAX) of the parser itself.             */
 /******************************************************************************/
 
 ::Method ParserFailed Private
   Use Strict Arg co, label
-  If co~condition == "USER REXX.PARSER.ERROR" Then Do
+  If co~condition == "USER PARSERERROR" Then Do
     error = co~additional
     self~assertTrue(.False, -
       label "— Parser raised SYNTAX" error~code":" error~message)

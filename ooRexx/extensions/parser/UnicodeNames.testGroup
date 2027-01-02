@@ -53,6 +53,8 @@
 /* 20261121         test_label_surrogate: a surrogate is refused              */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -91,7 +93,7 @@ Else
   options = .Array~of( ("UNICODE", 1) )
   Do
     .Rexx.Parser~new( "t", .Array~of(source), options )~package
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     Return co~additional~code
   End
   Return ""

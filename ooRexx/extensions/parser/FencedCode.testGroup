@@ -64,6 +64,8 @@
 /*                  test for a number out of range                            */
 /* 20261220         A test that block ids start again with each document      */
 /* 20261227         The signs of the comments, alone in the text             */
+/* 20270102         The condition is USER ParserDocumentError, not USER       */
+/*                  REXX.PARSER.DOCUMENTERROR (bug #2377)                     */
 /*                                                                            */
 /******************************************************************************/
 
@@ -375,7 +377,8 @@ Else
   Do
     error~throw
     self~fail("throw: no condition")
-  Catch co = User Rexx.Parser.DocumentError
+  Catch co = User ParserDocumentError
+    self~assertEquals("USER PARSERDOCUMENTERROR", co~condition)
     self~assertSame(error, co~additional)
     self~assertEquals("doc.md:14: Wrong", co~description)
   End
@@ -385,7 +388,7 @@ Else
   Use Strict Arg source, defaultOptions. = 0
   Do
     result = FencedCode("test.md", source, "dark", defaultOptions.)
-  Catch co = User Rexx.Parser.DocumentError
+  Catch co = User ParserDocumentError
     Return co~additional
   End
   self~fail("no Rexx.Parser.DocumentError")

@@ -121,6 +121,8 @@
 /* using parserOK / parserError.                                              */
 /* 20261121         Common Public License 1.0, and copyright also of the Rexx */
 /*                  Language Association, as the rest of ooRexx (RFE #878)    */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -155,7 +157,7 @@ Else
   Do
     package = .Rexx.Parser~new("cms-test", source, options)~package
     Return ""
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     Return co~additional~code
   Catch co = Syntax
     Return co~code
@@ -209,7 +211,7 @@ Else
   Do
     package = .Rexx.Parser~new("cms-test", source, options)~package
     Return ""
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     Return co~additional~code
   Catch co = Syntax
     Return co~code
@@ -229,7 +231,7 @@ Else
   Do
     package = .Rexx.Parser~new("cms-test", source, options)~package
     Return ""
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     Return co~additional~code
   Catch co = Syntax
     Return co~code
@@ -584,7 +586,7 @@ Else
     package = .Rexx.Parser~new("cms-test", source, options)~package
     self~assertEquals(.True, .True, "'^' should parse under Executor")
     Return
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     self~fail("'^' under Executor should parse, got" co~additional~code)
   Catch co = Syntax
     self~fail("'^' under Executor should parse, got" co~code)
@@ -689,7 +691,7 @@ Else
     package = .Rexx.Parser~new("cms-test", source, options)~package
     self~assertEquals(.True, .True, "'{1}' should parse under Executor")
     Return
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     self~fail("'{1}' under Executor should parse, got" co~additional~code)
   Catch co = Syntax
     self~fail("'{1}' under Executor should parse, got" co~code)
