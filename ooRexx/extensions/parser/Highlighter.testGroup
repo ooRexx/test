@@ -68,6 +68,8 @@
 /* 20261204         A mistake in a style patch is SYNTAX 88.934, a style that */
 /*                  is not found is 98.958, and LaTeX without its driver is   */
 /*                  98.959 (bug #2203)                                        */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -774,7 +776,7 @@ Else
   Do
     hl~parse
     self~fail("expected 36.901")
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     self~assertEquals("36.901", co~additional~code, "the code of the error")
     self~assertEquals("test", co~additional~name, "the name of the source")
   End

@@ -67,6 +67,8 @@
 /* 20261229         A mention that is not a program by itself has its colours:*/
 /*                  in a context, or as far as the parser goes, with a        */
 /*                  warning                                                   */
+/* 20270102         The condition is USER ParserDocumentError, not USER       */
+/*                  REXX.PARSER.DOCUMENTERROR (bug #2377)                     */
 /*                                                                            */
 /******************************************************************************/
 
@@ -378,7 +380,8 @@ Else
   Do
     error~throw
     self~fail("throw: no condition")
-  Catch co = User Rexx.Parser.DocumentError
+  Catch co = User ParserDocumentError
+    self~assertEquals("USER PARSERDOCUMENTERROR", co~condition)
     self~assertSame(error, co~additional)
     self~assertEquals("doc.md:14: Wrong", co~description)
   End
@@ -388,7 +391,7 @@ Else
   Use Strict Arg source, defaultOptions. = 0
   Do
     result = FencedCode("test.md", source, "dark", defaultOptions.)
-  Catch co = User Rexx.Parser.DocumentError
+  Catch co = User ParserDocumentError
     Return co~additional
   End
   self~fail("no Rexx.Parser.DocumentError")

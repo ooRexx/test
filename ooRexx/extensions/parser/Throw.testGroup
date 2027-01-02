@@ -67,6 +67,8 @@
 /*                  (feature request #892): test_signed_codes,                */
 /*                  test_signed_instruction; with an interpreter that does    */
 /*                  not take it yet, only the parser is checked               */
+/* 20270102         The condition is USER ParserError, not USER               */
+/*                  REXX.PARSER.ERROR (bug #2377)                             */
 /*                                                                            */
 /******************************************************************************/
 
@@ -131,7 +133,7 @@ Else
   Do
     .Rexx.Parser~new( "", source, options )~package
     Return ""
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     e = co~additional
     If \message Then Return e~code
     text = e~message
@@ -351,10 +353,11 @@ Else
   Do
     .Rexx.Parser~new( "x.rex", .Array~of( "say (" ) )~package
     self~assertTrue( .False, "No error for 'say ('" )
-  Catch co = User Rexx.Parser.Error
+  Catch co = User ParserError
     e = co~additional
     expected = 'Error 35.1 in x.rex, line 1:' -
       'Incorrect expression detected at "("'
+    self~assertEquals( "USER PARSERERROR", co~condition )
     self~assertEquals( expected, co~description )
     self~assertEquals( expected, e~description )
     self~assertEquals( expected, e~string )
