@@ -93,3 +93,57 @@ else
   self~assertSame(2, next~items)
   self~assertSame("next", next[1])
   self~assertSame("3", next[2])
+
+
+-- bug #2308: a quote in a header name was not escaped
+
+::method test_quote_in_header_is_escaped
+  expose file
+  csv = .csvStream~new(file, .true)
+  csv~open("write")
+  csv~csvLineOut(.table~of(('size 3"', "bolt")))
+  csv~close
+
+  lines = .stream~new(file)~~open("read")
+  self~assertSame('"size 3"""', lines~lineIn)
+  self~assertSame('"bolt"', lines~lineIn)
+  lines~close
+
+::method test_quote_in_header_read_back
+  expose file
+  names = .array~of('size 3"', '"q"', '"', "plain")
+  csv = .csvStream~new(file, .true)
+  csv~open("write")
+  row = .table~new
+  do name over names
+    row[name] = "value of" name
+  end
+  csv~csvLineOut(row)
+  csv~close
+
+  csv = .csvStream~new(file, .true)
+  csv~open("read")
+  csv~csvLineIn
+  values = csv~values
+  csv~close
+  self~assertSame(names~items, values~items)
+  do name over names
+    self~assertSame("value of" name, values[name])
+  end
+
+-- adding a row must not change or duplicate the header line
+::method test_quote_in_header_append
+  expose file
+  do value over .array~of("bolt", "nut")
+    csv = .csvStream~new(file, .true)
+    csv~open("write append")
+    csv~csvLineOut(.table~of(('size 3"', value)))
+    csv~close
+  end
+
+  lines = .stream~new(file)~~open("read")
+  self~assertSame('"size 3"""', lines~lineIn)
+  self~assertSame('"bolt"', lines~lineIn)
+  self~assertSame('"nut"', lines~lineIn)
+  self~assertSame(0, lines~lines)
+  lines~close
